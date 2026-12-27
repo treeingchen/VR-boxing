@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<title>揮拳測試</title>
-<meta name="description" content="用電腦或 iPad 的鏡頭追蹤雙手，在手機 VR 眼鏡裡打沙包。">
+<title>VR 拳擊</title>
+<meta name="description" content="用電腦或 iPad 的鏡頭追蹤雙手，在手機 VR 眼鏡裡和對手打拳。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="揮拳測試">
+<meta name="apple-mobile-web-app-title" content="VR 拳擊">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;900&display=swap">
 <style>
@@ -41,6 +41,8 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;border-block:1px solid var(--line);padding:12px 0}
 .nums b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
 .nums span{color:var(--dim);font-size:14px}
+.modes{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.modes label{flex:1 1 160px;max-width:260px}
+.ver{color:var(--dim);font-size:14px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 24px}
 #note,#phoneNote{min-height:1.55em}
 #phone{padding:24px max(5vw,16px);display:grid;gap:16px;max-width:640px;margin:auto}
@@ -52,7 +54,7 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 <main id="home">
  <div class="view" id="homeView"><canvas id="gl"></canvas></div>
  <div class="foot">
-  <div><h1>揮拳測試</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p></div>
+  <div><h1>VR 拳擊</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p><p class="ver">第 2 版：對手會還手</p></div>
   <div class="roles">
    <button class="main" id="goTrack"><b>這台是電腦或 iPad</b><span>用視訊鏡頭追蹤雙手</span></button>
    <button id="goPhone"><b>這台是手機</b><span>放進 VR 眼鏡看畫面</span></button>
@@ -63,14 +65,16 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
  <div class="bar"><div><h2>配對碼 <span id="code">–</span></h2><p id="link" role="status">等待手機加入</p></div><div class="bar"><button id="calib" class="main" disabled>校正（5 秒後）</button><button id="recode">換配對碼</button><button id="stop">關閉鏡頭並返回</button></div></div>
  <div class="pair"><div class="view" id="cam"><video id="video" playsinline muted></video><canvas id="skel"></canvas><div id="cd" hidden></div></div><div class="view" id="trackView"></div></div>
  <p id="note" role="status"></p>
- <div class="nums"><div><b id="nFps">–</b><span>每秒追蹤次數</span></div><div><b id="nInf">–</b><span>辨識耗時</span></div><div><b id="nNet">–</b><span>傳到手機（估計）</span></div><div><b id="nHit">0</b><span>命中沙包</span></div></div>
+ <div class="modes"><label>對手強度<select id="lv"><option value="easy">新手</option><option value="normal">普通</option><option value="hard">強手</option></select></label><button id="fight" class="main" disabled>開始對戰</button><button id="bagMode">打沙包</button></div>
+ <div class="nums"><div><b id="nFps">–</b><span>每秒追蹤次數</span></div><div><b id="nInf">–</b><span>辨識耗時</span></div><div><b id="nNet">–</b><span>傳到手機（估計）</span></div><div><b id="nHit">0</b><span>命中次數</span></div></div>
  <div class="sets">
   <label>手臂長度 <output id="oReach"></output><input type="range" id="reach" min="0.7" max="1.5" step="0.05"></label>
   <label>往前出拳靈敏度 <output id="oDepth"></output><input type="range" id="depth" min="0.7" max="2.2" step="0.05"></label>
   <label>平滑程度 <output id="oSmooth"></output><input type="range" id="smooth" min="0" max="10" step="1"></label>
   <label>辨識模型<select id="model"><option value="lite">快速（延遲低）</option><option value="full">精準（需要較快的電腦）</option></select></label>
  </div>
- <p>站在鏡頭前約 1.5 到 2 公尺，拍到頭到腰。校正時面向鏡頭，雙手向前伸。測試中請讓這個分頁保持在最前面。</p>
+ <p>站在鏡頭前約 1.5 到 2 公尺，拍到頭到腰。校正時面向鏡頭，雙手向前伸。使用中請讓這個分頁保持在最前面。</p>
+ <p>對戰時：手套擋在臉前可以防禦，對手拉拳時側身或蹲低可以閃開。一局 90 秒；結束後雙手舉高過頭就能再打一場。先清出空間，不要往前走。</p>
 </main>
 <main id="phone" hidden>
  <h2>手機準備</h2>
@@ -121,13 +125,14 @@ function makeGym(canvas) {
   // side bags for depth
   for (const x of [-3.1, 3.1]) { mesh(new THREE.CapsuleGeometry(.2, .9, 6, 20), mat('#26343a', .5), x, 1.5, -2.8); mesh(new THREE.CylinderGeometry(.012, .012, 1.3), steel, x, 2.7, -2.8); }
 
+  const bagSet = []; // parts shown only in bag mode
   // main bag hangs from a pivot
   const PIV = V(0, 3.2, -.7), R = .17, bag = new THREE.Group(); bag.position.copy(PIV); scene.add(bag);
   const leather = mat('#d98c2b', .42);
   mesh(new THREE.CapsuleGeometry(R, .85, 8, 32), leather, 0, -1.95, 0, bag);
   for (const y of [-1.52, -2.38]) mesh(new THREE.CylinderGeometry(R + .004, R + .004, .06, 32), mat('#7c2a1e', .5), 0, y, 0, bag);
   mesh(new THREE.CylinderGeometry(.01, .01, 1.4), steel, 0, -.7, 0, bag);
-  const shadow = mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ color: '#2a0d0a', transparent: true, opacity: .5 }), 0, .01, -.7); shadow.rotation.x = -Math.PI / 2;
+  const shadow = mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ color: '#2a0d0a', transparent: true, opacity: .5 }), 0, .01, -.7); shadow.rotation.x = -Math.PI / 2; bagSet.push(bag, shadow);
 
   // gloves: local -z is forward
   const glove = (color, side) => {
@@ -136,19 +141,19 @@ function makeGym(canvas) {
     mesh(new THREE.CapsuleGeometry(.029, .055, 6, 14), m, side * -.062, .012, .012, g).rotation.x = 1.25;
     mesh(new THREE.CylinderGeometry(.047, .052, .09, 24), mat('#fff3df', .6), 0, 0, .105, g).rotation.x = Math.PI / 2;
     mesh(new THREE.TorusGeometry(.05, .007, 8, 28), mat('#1b2b2a', .6), 0, 0, .15, g);
-    scene.add(g); return g;
+    return g;
   };
   const armGeo = new THREE.CylinderGeometry(.036, .046, 1, 18).translate(0, .5, 0), skin = mat('#c98a62', .7);
-  const hands = [['lh', 'le', '#e8452c', -1], ['rh', 're', '#2f7fd6', 1]].map(([h, e, c, side]) => ({ h, e, side, g: glove(c, side), arm: mesh(armGeo, skin), pos: REST[h].clone(), el: REST[e].clone(), prev: REST[h].clone(), cool: 0 }));
+  const hands = [['lh', 'le', '#e8452c', -1], ['rh', 're', '#2f7fd6', 1]].map(([h, e, c, side]) => ({ h, e, side, g: scene.add(glove(c, side)) && scene.children.at(-1), arm: mesh(armGeo, skin), pos: REST[h].clone(), el: REST[e].clone(), prev: REST[h].clone(), cool: 0 }));
 
   // scoreboard to the left of the bag
   const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 320; const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
-  mesh(new THREE.PlaneGeometry(1.5, .47), new THREE.MeshBasicMaterial({ map: bt, fog: false }), -1.3, 2.05, -2.6).rotation.y = .4;
+  const panel = mesh(new THREE.PlaneGeometry(1.5, .47), new THREE.MeshBasicMaterial({ map: bt, fog: false }), -1.3, 2.05, -2.6); panel.rotation.y = .4; bagSet.push(panel);
   let boardKey = '';
   const board = (big, small) => { const k = big + '|' + small; if (k === boardKey) return; boardKey = k; const g = bc.getContext('2d'); g.fillStyle = '#071716'; g.fillRect(0, 0, 1024, 320); g.strokeStyle = '#e8452c'; g.lineWidth = 12; g.strokeRect(6, 6, 1012, 308); g.textAlign = 'center'; g.fillStyle = '#fff3df'; g.font = '900 120px "Noto Sans TC","PingFang TC",sans-serif'; g.fillText(big, 512, 155, 960); g.fillStyle = '#ffd27a'; g.font = '500 60px "Noto Sans TC","PingFang TC",sans-serif'; g.fillText(small, 512, 260, 960); bt.needsUpdate = true; };
 
   const sway = { x: 0, z: 0, vx: 0, vz: 0 }, stat = { hits: 0, best: 0, last: 0 };
-  let onHit = () => {};
+  let onHit = () => {}, foeTouch = null, bagOn = true;
   const up = V(0, 1, 0), d = V(), t = V();
 
   /** target: {lh,rh,le,re} vectors; head: vector */
@@ -159,7 +164,7 @@ function makeGym(canvas) {
     for (const o of hands) {
       o.pos.lerp(target[o.h], k); o.el.lerp(target[o.e], k); o.cool -= dt;
       const p = o.pos, y = p.y; d.copy(p).sub(o.prev).divideScalar(Math.max(dt, .004)); o.prev.copy(p); t.copy(p);
-      if (y > .75 && y < 1.9) {
+      if (bagOn && y > .75 && y < 1.9) {
         const nx = p.x - bx(y), nz = p.z - bz(y), len = Math.hypot(nx, nz) || 1e-4, min = R + .075;
         if (len < min) {
           const close = -(d.x * nx + d.z * nz) / len, sp = d.length();
@@ -167,6 +172,7 @@ function makeGym(canvas) {
           t.x = bx(y) + nx / len * min; t.z = bz(y) + nz / len * min; // keep the glove on the surface
         }
       }
+      if (foeTouch) foeTouch(o, t, d);
       o.g.position.copy(t); d.copy(t).sub(o.el); const L = Math.max(d.length(), .05); d.divideScalar(L);
       o.g.quaternion.setFromUnitVectors(V(0, 0, -1), d);
       o.arm.position.copy(o.el); o.arm.quaternion.setFromUnitVectors(up, d); o.arm.scale.y = Math.max(L - .1, .05);
@@ -188,7 +194,7 @@ function makeGym(canvas) {
       eye.quaternion.copy(cam.quaternion); eye.position.copy(cam.position).add(V(i * .032, 0, 0).applyQuaternion(cam.quaternion)); gl.render(scene, eye);
     }
   }
-  return { THREE, cam, step, render, board, stat, hands, sway, bag, set onHit(f) { onHit = f; } };
+  return { scene, mat, mesh, glove, setMode(bagMode, touch) { bagOn = bagMode; foeTouch = touch; for (const o of bagSet) o.visible = bagMode; }, cam, step, render, board, stat, hands, sway, bag, set onHit(f) { onHit = f; } };
 }
 
 // Webcam -> arm positions in metres, player facing -z (towards the webcam).
@@ -245,7 +251,7 @@ const $ = id => document.getElementById(id);
 const gym = makeGym($('gl'));
 
 // ---- saved settings ----
-const S = { code: '', join: '', reach: 1, depth: 1.25, smooth: 4, model: 'lite', lens: .14 };
+const S = { code: '', join: '', reach: 1, depth: 1.25, smooth: 4, model: 'lite', lens: .14, lv: 'easy' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('punch-test-web') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('punch-test-web', JSON.stringify(S)); } catch {} };
 const show = { reach: v => Math.round(v * 100) + '%', depth: v => Math.round(v * 100) + '%', smooth: v => v, lens: v => Math.round(v * 100) };
@@ -256,7 +262,7 @@ $('model').value = S.model;
 let ac;
 const wake = () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} };
 function tone(freq, to, len, vol, pan = 0, type = 'sine') { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); p.pan.value = pan; o.connect(g).connect(p).connect(ac.destination); o.start(); o.stop(t + len); }
-gym.onHit = (f, side) => { tone(150 + 60 * f, 45, .18, .3 + .6 * f, side * .3); tone(700, 120, .04, .1 + .2 * f, side * .3, 'square'); };
+gym.onHit = gym.onHit2 = (f, side) => { tone(150 + 60 * f, 45, .18, .3 + .6 * f, side * .3); tone(700, 120, .04, .1 + .2 * f, side * .3, 'square'); };
 
 // ---- pose shared by both roles ----
 const target = {}; for (const k in REST) target[k] = REST[k].clone();
@@ -273,6 +279,135 @@ function aim(now) {
   ['lh', 'rh', 'le', 're'].forEach((k, i) => { if (pose.v[i % 2]) target[k].set(g(i * 3), g(i * 3 + 1), g(i * 3 + 2)).add(CHEST); else target[k].lerp(REST[k], .1); });
   head.lerp(new THREE.Vector3(g(12), g(13), g(14)), .35); return true;
 }
+
+// ---- opponent: drawn entirely from the fight state F, so the tracker can mirror the phone ----
+const foe = (() => {
+  const { scene, mat, mesh, glove } = gym, G = THREE, root = new G.Group(); scene.add(root);
+  const skin = mat('#b87850', .6), hair = mat('#241713', .8), white = mat('#fff3df', .5), shorts = mat('#5b2a7c', .55), gold = mat('#f2b632', .4), red = mat('#e8452c', .6);
+  const ball = (r, m, x, y, z, par, sx = 1, sy = 1, sz = 1) => { const o = mesh(new G.SphereGeometry(r, 28, 20), m, x, y, z, par); o.scale.set(sx, sy, sz); return o; };
+  const body = new G.Group(); root.add(body);
+  mesh(new G.CapsuleGeometry(.165, .27, 8, 28), skin, 0, 1.22, 0, body).scale.set(1.15, 1, .78);
+  for (const s of [-1, 1]) { ball(.09, skin, s * .225, 1.41, 0, body); ball(.095, skin, s * .085, 1.34, .085, body, 1.05, .8, .55); ball(.012, mat('#7d4a33'), s * .1, 1.32, .137, body); for (let i = 0; i < 3; i++) ball(.045, skin, s * .042, 1.2 - i * .068, .112, body, 1, .72, .4); }
+  mesh(new G.CylinderGeometry(.062, .08, .13, 20), skin, 0, 1.47, 0, body);
+  mesh(new G.CylinderGeometry(.185, .19, .085, 28), gold, 0, .99, 0, body).scale.z = .8;
+  mesh(new G.CylinderGeometry(.19, .235, .28, 28), shorts, 0, .83, 0, body).scale.z = .8;
+  for (const s of [-1, 1]) { mesh(new G.CylinderGeometry(.085, .055, .6, 18), skin, s * .13, .44, 0, body); mesh(new G.CylinderGeometry(.062, .07, .2, 18), red, s * .13, .16, 0, body); ball(.08, red, s * .13, .055, .05, body, .85, .65, 1.5); }
+  const hd = new G.Group(); root.add(hd);
+  ball(.115, skin, 0, 0, 0, hd, .92, 1.14, 1); ball(.082, skin, 0, -.068, .024, hd, 1.02, .8, 1);
+  for (const s of [-1, 1]) { ball(.027, skin, s * .106, -.005, 0, hd, .6, 1, .9); ball(.02, white, s * .042, .012, .096, hd, 1.1, .8, .6); ball(.0095, hair, s * .04, .01, .109, hd); }
+  ball(.021, skin, 0, -.022, .121, hd, 1, 1.05, 1);
+  const brows = [-1, 1].map(s => { const b = mesh(new G.CapsuleGeometry(.0085, .036, 4, 8), hair, s * .043, .043, .108, hd); return b; });
+  for (const s of [-1, 1]) mesh(new G.CapsuleGeometry(.0125, .04, 5, 10), hair, s * .027, -.052, .113, hd).rotation.z = s * 1.2;
+  const mouth = ball(.02, mat('#5e1f1c'), 0, -.078, .102, hd, 1, .35, .4);
+  const band = mesh(new G.TorusGeometry(.107, .012, 10, 36), red, 0, .066, 0, hd); band.rotation.x = Math.PI / 2; band.scale.set(.95, 1.03, 1.5);
+  ball(.108, hair, 0, .036, -.012, hd, .92, 1.06, .95); ball(.042, hair, 0, .165, -.02, hd);
+  const seg = new G.CylinderGeometry(.042, .05, 1, 18).translate(0, .5, 0), up = new G.Vector3(0, 1, 0), tmp = new G.Vector3(), mid = new G.Vector3();
+  const arms = [-1, 1].map(s => { const g = glove('#f2b632', s); root.add(g); return { s, g, pos: new G.Vector3(s * .16, 1.34, .26), a: mesh(seg, skin, 0, 0, 0, root), b: mesh(seg, skin, 0, 0, 0, root), el: ball(.047, skin, 0, 0, 0, root), sh: new G.Vector3(s * .235, 1.41, 0) }; });
+  const link = (m, a, b) => { tmp.copy(b).sub(a); const L = Math.max(tmp.length(), .01); m.position.copy(a); m.scale.y = L; m.quaternion.setFromUnitVectors(up, tmp.divideScalar(L)); };
+  const shade = mesh(new G.CircleGeometry(.36, 32), new G.MeshBasicMaterial({ color: '#2a0d0a', transparent: true, opacity: .5 }), 0, .012, 0); shade.rotation.x = -Math.PI / 2;
+  // health bars and messages float above the opponent
+  const hc = document.createElement('canvas'); hc.width = 1024; hc.height = 300; const ht = new G.CanvasTexture(hc); ht.colorSpace = G.SRGBColorSpace;
+  const hud = mesh(new G.PlaneGeometry(1.3, .38), new G.MeshBasicMaterial({ map: ht, fog: false, transparent: true }), 0, 2.2, -1.65); let key = '';
+  const red2 = mesh(new G.SphereGeometry(.25, 16, 12), new G.MeshBasicMaterial({ color: '#d0201a', transparent: true, opacity: 0, side: G.BackSide, depthTest: false, depthWrite: false, fog: false })); red2.renderOrder = 99;
+  function drawHud(f, text) {
+    const sec = Math.ceil(f.tl), k = [Math.ceil(f.hp), Math.ceil(f.fh), sec, text].join('|'); if (k === key) return; key = k;
+    const g = hc.getContext('2d'), F1 = '"Noto Sans TC","PingFang TC",sans-serif'; g.clearRect(0, 0, 1024, 300); g.fillStyle = '#071716e6'; g.beginPath(); g.roundRect(0, 0, 1024, 300, 28); g.fill();
+    const bar = (x, v, col, name, right) => { g.fillStyle = '#3c6460'; g.fillRect(x, 74, 380, 44); g.fillStyle = v < .3 ? '#ff6a3d' : col; const w = 380 * Math.max(0, v); g.fillRect(right ? x + 380 - w : x, 74, w, 44); g.fillStyle = '#fff3df'; g.font = '700 42px ' + F1; g.textAlign = right ? 'right' : 'left'; g.fillText(name, right ? x + 380 : x, 56); };
+    bar(36, f.hp / 100, '#ffd27a', '你 ' + Math.ceil(f.hp)); bar(608, f.fh / f.fm, '#ffd27a', '對手 ' + Math.ceil(f.fh), true);
+    g.textAlign = 'center'; g.fillStyle = '#fff3df'; g.font = '900 74px ' + F1; g.fillText(sec, 512, 116); g.font = '900 92px ' + F1; g.fillText(text, 512, 246, 960); ht.needsUpdate = true;
+  }
+  let hx = 0, hz = 0, by = 0, time = 0; const headPos = new G.Vector3(0, 1.6, -.8);
+  function draw(f, dt, on, text) {
+    root.visible = shade.visible = on; hud.visible = on && f.ph !== 'demo'; red2.visible = on && f.hurt > .01; if (!on) return;
+    time += dt; const k = Math.min(f.k, 1), e = 1 - Math.exp(-dt * 16), down = f.act === 'down', bob = down ? 0 : Math.sin(time * 5) * .012;
+    const step = f.act === 'punch' ? .12 * k : f.act === 'recover' ? .12 * (1 - k) : f.act === 'wind' ? -.05 * k : 0;
+    root.position.set(f.x, 0, -.8 + step - f.bk * .06); root.rotation.x = down ? -1.5 * Math.min(1, k * k * 1.1) : 0; shade.position.set(f.x, .012, root.position.z - (down ? .7 * k : 0));
+    hx += (f.kx * f.hk * .09 - hx) * e; hz += (-f.hk * .1 - hz) * e; by += ((f.act === 'stun' ? -.06 : 0) - by) * e;
+    body.position.y = bob * .5; hd.position.set(hx, 1.6 + bob + by, .02 + hz); hd.rotation.set(-f.hk * .5 + (f.act === 'stun' ? .25 : 0), f.kx * f.hk * .7, Math.sin(time * 2.3) * .03);
+    headPos.copy(hd.position).add(root.position);
+    const angry = f.act === 'wind' || f.act === 'punch'; brows.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = Math.PI / 2 + s * (angry ? .5 : f.act === 'stun' || down ? -.45 : .15); }); mouth.scale.y = angry ? 1.1 : f.act === 'stun' || down ? .9 : .35;
+    for (const a of arms) {
+      const s = a.s, mine = s === f.side, hi = f.g > .5; let fast = false;
+      tmp.set(s * (hi ? .078 : .15), hi ? 1.55 : 1.38, hi ? .25 : .27);
+      if (f.act === 'stun') tmp.set(s * .25, 1.12, .16); if (down) tmp.set(s * .42, 1.3, .1);
+      if (f.act === 'win') tmp.set(s * .28, 1.92 + Math.sin(time * 7) * .04, .05);
+      if (mine && f.act === 'wind') tmp.lerp(mid.set(s * .32, 1.42, -.02), Math.min(1, k * 1.6));
+      if (mine && f.act === 'punch') { fast = true; tmp.set(s * .32, 1.42, -.02).lerp(mid.set(f.ax - root.position.x, f.ay, f.az - root.position.z), k * k); }
+      tmp.y += bob; if (fast) a.pos.copy(tmp); else a.pos.lerp(tmp, e);
+      a.g.position.copy(a.pos); mid.copy(a.pos).sub(a.sh); const L = mid.length(), l = Math.max(.3, L / 2 + .01), out = Math.sqrt(Math.max(0, l * l - L * L / 4));
+      mid.multiplyScalar(.5).add(a.sh); mid.x += s * out * .55; mid.y -= out * .8; link(a.a, a.sh, mid); link(a.b, mid, a.pos); a.el.position.copy(mid);
+      tmp.copy(a.pos).sub(mid).normalize(); a.g.quaternion.setFromUnitVectors(new G.Vector3(0, 0, -1), tmp);
+    }
+    if (hud.visible) drawHud(f, text); red2.position.copy(gym.cam.position); red2.material.opacity = Math.min(f.hurt, 1) * .4;
+  }
+  return { draw, headPos, root, arms };
+})();
+
+// ---- fight rules: run on the phone, or on the tracker while no phone is connected ----
+const LV = { easy: { hp: 90, wind: .9, gap: [1.7, 2.8], dmg: 7, guard: .3, combo: .1 }, normal: { hp: 120, wind: .65, gap: [1.1, 2], dmg: 10, guard: .5, combo: .3 }, hard: { hp: 160, wind: .46, gap: [.6, 1.3], dmg: 13, guard: .68, combo: .5 } };
+const NUM = ['tl', 't', 'hp', 'fh', 'fm', 'x', 'g', 'side', 'k', 'dur', 'ax', 'ay', 'az', 'hk', 'kx', 'bk', 'hurt', 'hits', 'best'];
+const newFight = (ph, lv = 'normal') => ({ ph, lv: LV[lv] ? lv : 'normal', act: 'idle', msg: '', mt: 0, tl: 90, t: 3.99, hp: 100, fh: LV[lv]?.hp || 120, fm: LV[lv]?.hp || 120, x: 0, g: 0, side: 1, k: 0, dur: 1, ax: 0, ay: 1.6, az: -.2, hk: 0, kx: 0, bk: 0, hurt: 0, hits: 0, best: 0, next: 1.5, wx: 0, up: 0, low: 0 });
+let F = newFight('off'), cmdN = 0; const rnd = (a, b) => a + Math.random() * (b - a);
+const startFight = lv => { F = newFight('count', lv); for (const o of gym.hands) o.in = false; };
+const act = (a, dur) => { F.act = a; F.k = 0; F.dur = dur; };
+const say = (t, len = .8) => { F.msg = t; F.mt = len; };
+const bell = () => { for (const f of [880, 1320]) tone(f, f * .99, 1.1, .25); };
+function endFight(win) { F.ph = 'over'; F.t = 0; F.up = 0; F.msg = win === null ? '平手' : win ? (F.fh <= 0 ? '擊倒！你贏了' : '時間到，你贏了') : (F.hp <= 0 ? '你被擊倒了' : '時間到，你輸了'); F.mt = 99; act(F.fh <= 0 ? 'down' : win === false ? 'win' : 'idle', .7); F.g = 0; bell(); }
+/** my glove against the opponent; t is the glove position, d its velocity. Pushes t out of what it touches. */
+const PARTS = [[0, 0, .125, 'head'], [-.36, 0, .19, 'body'], [-.56, 0, .18, 'body']], cN = new THREE.Vector3();
+function foeTouch(o, t, d) {
+  if (F.act === 'down') return; let touch = '';
+  if (F.g > .5 && F.act !== 'stun') for (const a of foe.arms) { cN.copy(t).sub(a.pos).sub(foe.root.position); const L = cN.length() || 1e-4; if (L < .155) { t.addScaledVector(cN, (.155 - L) / L); touch = 'block'; break; } }
+  if (!touch) for (const [y, , R, name] of PARTS) { const h = foe.headPos; cN.set(t.x - (name === 'head' ? h.x : F.x), t.y - h.y - y, t.z - (name === 'head' ? h.z : foe.root.position.z)); const L = cN.length() || 1e-4, m = R + .07; if (L < m) { t.addScaledVector(cN, (m - L) / L); touch = name; cN.divideScalar(L); break; } }
+  if (!touch) { o.in = false; return; }
+  const sp = d.length(); if (o.in || o.cool > 0 || F.ph !== 'on' || paused || mirror() || sp < 1.1 || d.z > .3 * sp) { o.in = true; return; }
+  o.in = true; o.cool = .22; F.best = Math.max(F.best, sp);
+  if (touch === 'block') { F.fh = Math.max(1, F.fh - 1); say('被擋住了', .6); tone(260, 120, .09, .3, o.side * .3, 'triangle'); return; }
+  let dmg = Math.min(12, 3 + sp * 1.1) * (touch === 'head' ? 1 : .7); const counter = F.act === 'recover' || F.act === 'stun'; if (counter) dmg *= 1.4;
+  F.fh = Math.max(0, F.fh - dmg); F.hits++; gym.onHit2(Math.min(1, dmg / 12), o.side); if (touch === 'head') { F.hk = Math.min(1, .4 + dmg / 14); F.kx = -o.side; } else F.bk = 1;
+  say((counter ? '反擊！ ' : touch === 'head' ? '頭部 ' : '身體 ') + Math.round(dmg)); F.low += dmg;
+  if (F.act === 'wind' && dmg > 6 && Math.random() < .4) { say('打斷了！'); act('stun', .6); } else if (F.low > 24) { F.low = 0; act('stun', .7); } else if (F.act === 'idle' && Math.random() < LV[F.lv].guard) { F.g = 1; F.gt = rnd(.5, 1.1); }
+  if (F.fh <= 0) endFight(true);
+}
+let paused = false; const mirror = () => role === 'trk' && !!peer?.presence.g, face = new THREE.Vector3();
+function decay(dt) { F.k += dt / F.dur; F.hk *= Math.exp(-dt * 7); F.bk *= Math.exp(-dt * 8); F.hurt *= Math.exp(-dt * 4.5); }
+function land() { // the opponent's punch arrives
+  const L = LV[F.lv]; face.copy(gym.cam.position); const low = F.ay < 1.45, gap = Math.hypot(face.x - F.ax, low ? 0 : face.y - .04 - F.ay);
+  if (gap > .15) { say('閃過了！'); F.next = .9; return; }
+  const guard = gym.hands.some(o => Math.hypot(o.pos.x - F.ax, o.pos.y - F.ay) < .2 && o.pos.z < face.z - .05 && o.pos.z > face.z - .55);
+  const dmg = L.dmg * rnd(.85, 1.15) * (low ? .75 : 1) * (guard ? .15 : 1); F.hp = Math.max(0, F.hp - dmg);
+  if (guard) { say('擋住了！'); tone(230, 110, .1, .35, 0, 'triangle'); } else { say('被打中 −' + Math.round(dmg)); F.hurt = 1; tone(110, 38, .28, .9); tone(420, 90, .05, .3, 0, 'square'); try { navigator.vibrate?.(60); } catch {} }
+  if (F.hp <= 0) endFight(false);
+}
+function tick(dt, live) {
+  if (F.ph === 'off' || F.ph === 'demo') return; paused = !live || count > 0;
+  if (F.ph === 'over') { decay(dt); F.t += dt; const h = gym.hands, high = live && h.every(o => o.pos.y > gym.cam.position.y + .1); F.up = F.t > 2 && high ? F.up + dt : 0; if (F.up > 1) startFight(F.lv); return; }
+  if (paused) return; decay(dt); F.mt -= dt; if (F.mt <= 0) F.msg = '';
+  if (F.ph === 'count') { const a = Math.floor(F.t); F.t -= dt; const b = Math.floor(F.t); if (a !== b && b > 0) tone(660, 660, .1, .25); if (F.t <= 1) { F.ph = 'on'; say('開打！'); bell(); } return; }
+  F.tl -= dt; if (F.tl <= 0) { F.tl = 0; const a = F.hp / 100, b = F.fh / F.fm; endFight(Math.abs(a - b) < .01 ? null : a > b); return; }
+  const L = LV[F.lv]; F.low = Math.max(0, F.low - dt * 6); F.x += (F.wx - F.x) * (1 - Math.exp(-dt * 3));
+  if (F.act === 'idle') {
+    F.gt = (F.gt || 0) - dt; if (F.gt <= 0) { F.g = Math.random() < L.guard ? 1 : 0; F.gt = rnd(.6, 1.5); F.wx = rnd(-.13, .13); }
+    F.next -= dt; if (F.next <= 0) { F.g = 0; F.side = Math.random() < .5 ? -1 : 1; act('wind', L.wind * rnd(.9, 1.15)); tone(180, 320, .16, .12, F.side * .6, 'triangle'); }
+  } else if (F.k >= 1) {
+    if (F.act === 'wind') { const c = gym.cam.position; F.ax = c.x; F.ay = Math.random() < .25 ? c.y - .38 : c.y - .04; F.az = c.z - .2; act('punch', .2); tone(500, 160, .16, .1, F.side * .4, 'sawtooth'); }
+    else if (F.act === 'punch') { act('recover', .4); land(); }
+    else if (F.act === 'recover' && Math.random() < L.combo) { F.side *= -1; act('wind', L.wind * .6); }
+    else { act('idle', 1); F.next = rnd(...L.gap); }
+  }
+}
+function hudText(live) { return count ? '校正 ' + count : F.ph === 'over' ? (F.t > 2.5 && Math.floor(F.t / 2) % 2 ? '雙手舉高，再打一場' : F.msg) : !live ? '看不到你，暫停中' : F.ph === 'count' ? '準備 ' + Math.max(1, Math.floor(F.t)) : F.msg; }
+let sentAt = 0, sentOff = true;
+function share(now) { // phone -> tracker
+  if (role !== 'vr' || !conn?.open || now - sentAt < 66) return; sentAt = now;
+  if (F.ph === 'off') { if (!sentOff) { sentOff = true; } send({ g: null }); return; }
+  sentOff = false; const g = { ph: F.ph, act: F.act, msg: F.msg }; for (const k of NUM) g[k] = Math.round(F[k] * 1000) / 1000; send({ g });
+}
+function readShare(g) { // tracker <- phone
+  if (!g || typeof g !== 'object' || !NUM.every(k => Number.isFinite(g[k])) || !(g.fm > 0) || !(g.dur > 0)) return;
+  for (const k of NUM) F[k] = g[k]; F.ph = ['count', 'on', 'over'].includes(g.ph) ? g.ph : 'count'; F.act = String(g.act).slice(0, 10); F.msg = String(g.msg).slice(0, 24);
+}
+function command(mode, lv) { if (mode === 'fight') startFight(lv); else F = newFight('off'); }
 
 // ---- link: the two devices talk directly over WebRTC; a pairing code lets them find each other ----
 const PEER_OPTS = {}; // empty = the free public PeerJS matching server; put {host, port, path, secure} here to use your own
@@ -309,9 +444,10 @@ function openLink(tries = 0) {
     node.on('error', () => { if (live() && !conn) { clearTimeout(timer); again(2500, 0); } });
   }
 }
-let seenSeq = -1, seenAt = 0, seenT = 0, echoAt = 0, rtt = null, lastEcho = null;
+let wasShared = false, seenSeq = -1, seenAt = 0, seenT = 0, echoAt = 0, rtt = null, lastEcho = null;
 function onPeers() {
   const m = peer?.presence; if (!m) return;
+  if (role === 'trk') { if (m.g) readShare(m.g); else if (wasShared) F = newFight('off'); wasShared = !!m.g; }
   if (role === 'vr') {
     if (Array.isArray(m.d) && m.d.length === 15 && m.d.every(Number.isFinite) && m.s !== seenSeq) {
       seenSeq = m.s; seenAt = performance.now(); seenT = +m.t || 0; setPose(m.d.map(x => x / 1000), [m.l, m.r], seenT);
@@ -322,7 +458,7 @@ function onPeers() {
     lastEcho = m.e; const r = performance.now() - m.e; if (r > 0 && r < 5000) { rtt = rtt === null ? r : rtt * .8 + r * .2; $('nNet').textContent = Math.round(rtt / 2) + ' ms'; }
   }
 }
-function meta(m) { const c = +m.cd || 0; if (c !== count) { count = c; if (c) tone(660, 660, .1, .25); } if (Number.isFinite(m.c) && m.c !== calN) { calN = m.c; if (calN) { recentre(); tone(990, 990, .3, .3); } } }
+function meta(m) { const q = m.cmd; if (q && Number.isFinite(q.n) && q.n !== cmdN) { cmdN = q.n; command(q.mode, q.lv); } const c = +m.cd || 0; if (c !== count) { count = c; if (c) tone(660, 660, .1, .25); } if (Number.isFinite(m.c) && m.c !== calN) { calN = m.c; if (calN) { recentre(); tone(990, 990, .3, .3); } } }
 
 // ---- look: phone gyroscope, or drag ----
 let gyro = null, yaw0 = 0, dragYaw = 0, dragPitch = -.12;
@@ -340,17 +476,21 @@ $('gl').addEventListener('dblclick', recentre);
 
 // ---- screens ----
 const screens = ['home', 'track', 'phone', 'vr'], host = { home: 'homeView', track: 'trackView', vr: 'vr' };
-let at = 'home', stereo = false;
-function go(s) { at = s; for (const k of screens) $(k).hidden = k !== s; if (host[s]) $(host[s]).prepend($('gl')); pose = null; gym.stat.hits = 0; gym.stat.best = 0; scrollTo(0, 0); }
+let at = 'home', stereo = false; F = newFight('demo');
+function go(s) { at = s; F = newFight(s === 'home' ? 'demo' : 'off'); wasShared = false; for (const k of screens) $(k).hidden = k !== s; if (host[s]) $(host[s]).prepend($('gl')); pose = null; gym.stat.hits = 0; gym.stat.best = 0; scrollTo(0, 0); }
 $('goPhone').onclick = () => go('phone');
 $('join').value = S.join;
 $('recode').onclick = () => { S.code = newCode(); save(); openLink(); };
+$('lv').value = S.lv; $('lv').onchange = e => { S.lv = e.target.value; save(); };
+const order = mode => { wake(); send({ cmd: { n: Date.now(), mode, lv: S.lv } }); if (!mirror()) command(mode, S.lv); };
+$('fight').onclick = () => { order('fight'); note(peer ? '對戰開始，畫面在手機上。' : '手機還沒連上，先在這台預覽對戰。'); };
+$('bagMode').onclick = () => { order('bag'); note('打沙包模式。'); };
 $('back').onclick = () => go('home');
 
 // ---- computer ----
 let model = null, solver = null, stream = null, run = 0, seq = 0, ticks = [], inf = 0;
 const note = t => $('note').textContent = t;
-async function getModel() { model?.close?.(); model = null; $('calib').disabled = true; model = await loadModel(S.model, note); note('站到鏡頭前，看到骨架後按「校正」。'); $('calib').disabled = false; }
+async function getModel() { model?.close?.(); model = null; $('calib').disabled = $('fight').disabled = true; model = await loadModel(S.model, note); note('站到鏡頭前，看到骨架後先按「校正」，再按「開始對戰」。'); $('calib').disabled = $('fight').disabled = false; }
 $('model').onchange = async e => { S.model = e.target.value; save(); e.target.disabled = true; try { await getModel(); } catch { note('模型載入失敗，請重新整理再試。'); } e.target.disabled = false; };
 $('goTrack').onclick = async () => {
   wake(); stayAwake(); role = 'trk'; go('track'); const id = ++run; note('請允許使用鏡頭…');
@@ -389,7 +529,7 @@ let calTimer = 0;
 $('calib').onclick = () => {
   wake(); clearInterval(calTimer); let n = 5; const put = () => { count = n; $('cd').hidden = !n; $('cd').textContent = n; send({ cd: n }); if (n) tone(660, 660, .1, .15); };
   put(); note('面向鏡頭，雙手向前伸，保持不動。');
-  calTimer = setInterval(() => { n--; if (n === 1) solver.startCal(); if (n <= 0) { clearInterval(calTimer); const ok = solver.endCal(); n = 0; put(); if (ok) { send({ c: ++calN }); recentre(); tone(990, 990, .3, .2); gym.stat.hits = 0; gym.stat.best = 0; } note(ok ? '校正完成，開始揮拳吧。' : '校正時沒看到你，請退後一點再試一次。'); } else put(); }, 1000);
+  calTimer = setInterval(() => { n--; if (n === 1) solver.startCal(); if (n <= 0) { clearInterval(calTimer); const ok = solver.endCal(); n = 0; put(); if (ok) { send({ c: ++calN }); recentre(); tone(990, 990, .3, .2); gym.stat.hits = 0; gym.stat.best = 0; } note(ok ? '校正完成。可以先打沙包暖身，或按「開始對戰」。' : '校正時沒看到你，請退後一點再試一次。'); } else put(); }, 1000);
 };
 
 // ---- phone ----
@@ -404,7 +544,7 @@ async function enter(split) {
     if (ok) for (let i = 0; i < 40 && !gyro; i++) await new Promise(r => setTimeout(r, 100));
     if (!gyro && split) { pn('讀不到動作感測。請用 Safari 開啟並允許「動作與方向」；剛才若按了不允許，請完全關閉 Safari 再開一次。也可以先用下方的直接預覽。'); return; }
   }
-  pn(''); role = 'vr'; stereo = split; calN = 0; seenSeq = -1; openLink(); go('vr'); recentre();
+  pn(''); role = 'vr'; stereo = split; calN = 0; cmdN = 0; seenSeq = -1; openLink(); go('vr'); recentre();
   try { await document.documentElement.requestFullscreen?.(); } catch {}
   try { await screen.orientation?.lock?.('landscape'); } catch {}
   onPeers();
@@ -418,16 +558,17 @@ let prev = performance.now(); const still = matchMedia('(prefers-reduced-motion:
 function demo(now) { // home screen: shadow boxing on the bag
   const t = still ? .3 : now / 1000, jab = x => Math.max(0, Math.sin(x)) ** 6;
   const l = jab(t * 3.2), r = jab(t * 3.2 - 1.3);
-  target.lh.set(-.17 + .1 * l, 1.32 + .1 * l, -.3 - .3 * l); target.rh.set(.17 - .1 * r, 1.32 + .06 * r, -.3 - .3 * r); target.le.set(-.27, 1.12 + .1 * l, -.05 - .15 * l); target.re.set(.27, 1.12 + .1 * r, -.05 - .15 * r); head.set(0, 0, .15);
+  F.g = l + r > .05 ? 1 : 0; target.lh.set(-.2 + .1 * l, 1.3 + .16 * l, -.3 - .12 * l); target.rh.set(.2 - .1 * r, 1.3 + .16 * r, -.3 - .12 * r); target.le.set(-.27, 1.12 + .1 * l, -.05 - .15 * l); target.re.set(.27, 1.12 + .1 * r, -.05 - .15 * r); head.set(0, 0, .15);
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000, .05); prev = now; if (at === 'phone') return;
   let live = true; if (at === 'home') demo(now); else { if (at === 'track' || at === 'vr') live = aim(performance.now()); }
   if (at === 'vr') { const turn = stereo && innerHeight > innerWidth; $('turn').hidden = !turn; }
-  look(); gym.step(target, head, dt);
+  const duel = F.ph !== 'off'; gym.setMode(!duel, duel ? foeTouch : null);
+  look(); if (mirror()) decay(dt); else tick(dt, live); foe.draw(F, dt, duel, hudText(live)); gym.step(target, head, dt); share(now);
   const s = gym.stat;
-  if (at === 'home') gym.board('揮拳測試', '鏡頭追蹤　手機顯示'); else if (count) gym.board(String(count), '面向鏡頭，雙手向前伸'); else if (at === 'vr' && !peer) gym.board('等待追蹤器', '配對碼 ' + S.join); else if (!live) gym.board('看不到你', '請站到鏡頭前'); else gym.board('命中 ' + s.hits, '最快 ' + s.best.toFixed(1) + ' m/s');
-  if (at === 'track') $('nHit').textContent = s.hits;
+  if (!duel) { if (count) gym.board(String(count), '面向鏡頭，雙手向前伸'); else if (at === 'vr' && !peer) gym.board('等待追蹤器', '配對碼 ' + S.join); else if (!live) gym.board('看不到你', '請站到鏡頭前'); else gym.board('命中 ' + s.hits, '最快 ' + s.best.toFixed(1) + ' m/s'); }
+  if (at === 'track') $('nHit').textContent = duel ? F.hits : s.hits;
   gym.render(at === 'vr' && stereo, S.lens);
 }
 requestAnimationFrame(frame);
