@@ -22,7 +22,7 @@ button:disabled{opacity:.5;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
 #code{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
-#join{font:inherit;font-size:28px;font-weight:900;width:100%;min-height:56px;padding:4px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#join,.codeIn{font:inherit;font-size:28px;font-weight:900;width:100%;min-height:56px;padding:4px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 select{font:inherit;min-height:44px;width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px}
 canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 .view{position:relative;overflow:hidden;background:#071716}
@@ -42,6 +42,8 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 .nums b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
 .nums span{color:var(--dim);font-size:14px}
 .modes{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.modes label{flex:1 1 160px;max-width:260px}
+.friend{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}#roomSt{font-size:20px;font-weight:700}
+.modes .codeIn{font-size:20px;min-height:48px}
 .ver{color:var(--dim);font-size:14px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 24px}
 #note,#phoneNote{min-height:1.55em}
@@ -54,7 +56,7 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 <main id="home">
  <div class="view" id="homeView"><canvas id="gl"></canvas></div>
  <div class="foot">
-  <div><h1>VR 拳擊</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p><p class="ver">第 2 版：對手會還手</p></div>
+  <div><h1>VR 拳擊</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p><p class="ver">第 3 版：可以跟朋友對戰</p></div>
   <div class="roles">
    <button class="main" id="goTrack"><b>這台是電腦或 iPad</b><span>用視訊鏡頭追蹤雙手</span></button>
    <button id="goPhone"><b>這台是手機</b><span>放進 VR 眼鏡看畫面</span></button>
@@ -66,6 +68,9 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
  <div class="pair"><div class="view" id="cam"><video id="video" playsinline muted></video><canvas id="skel"></canvas><div id="cd" hidden></div></div><div class="view" id="trackView"></div></div>
  <p id="note" role="status"></p>
  <div class="modes"><label>對手強度<select id="lv"><option value="easy">新手</option><option value="normal">普通</option><option value="hard">強手</option></select></label><button id="fight" class="main" disabled>開始對戰</button><button id="bagMode">打沙包</button></div>
+ <div class="friend"><h2>跟朋友對戰</h2>
+  <div class="modes"><button id="mkRoom" class="main" disabled>開房間</button><label>朋友給的房號<input class="codeIn" id="roomIn" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 位數"></label><button id="joinRoom" disabled>加入房間</button></div>
+  <p id="roomSt" role="status">一人開房間，另一人輸入房號。兩邊都要有自己的鏡頭裝置和手機。</p></div>
  <div class="nums"><div><b id="nFps">–</b><span>每秒追蹤次數</span></div><div><b id="nInf">–</b><span>辨識耗時</span></div><div><b id="nNet">–</b><span>傳到手機（估計）</span></div><div><b id="nHit">0</b><span>命中次數</span></div></div>
  <div class="sets">
   <label>手臂長度 <output id="oReach"></output><input type="range" id="reach" min="0.7" max="1.5" step="0.05"></label>
@@ -310,16 +315,35 @@ const foe = (() => {
   const hud = mesh(new G.PlaneGeometry(1.3, .38), new G.MeshBasicMaterial({ map: ht, fog: false, transparent: true }), 0, 2.2, -1.65); let key = '';
   const red2 = mesh(new G.SphereGeometry(.25, 16, 12), new G.MeshBasicMaterial({ color: '#d0201a', transparent: true, opacity: 0, side: G.BackSide, depthTest: false, depthWrite: false, fog: false })); red2.renderOrder = 99;
   function drawHud(f, text) {
-    const sec = Math.ceil(f.tl), k = [Math.ceil(f.hp), Math.ceil(f.fh), sec, text].join('|'); if (k === key) return; key = k;
+    const sec = Math.ceil(f.tl), k = [Math.ceil(f.hp), Math.ceil(f.fh), sec, text, f.duel].join('|'); if (k === key) return; key = k;
     const g = hc.getContext('2d'), F1 = '"Noto Sans TC","PingFang TC",sans-serif'; g.clearRect(0, 0, 1024, 300); g.fillStyle = '#071716e6'; g.beginPath(); g.roundRect(0, 0, 1024, 300, 28); g.fill();
     const bar = (x, v, col, name, right) => { g.fillStyle = '#3c6460'; g.fillRect(x, 74, 380, 44); g.fillStyle = v < .3 ? '#ff6a3d' : col; const w = 380 * Math.max(0, v); g.fillRect(right ? x + 380 - w : x, 74, w, 44); g.fillStyle = '#fff3df'; g.font = '700 42px ' + F1; g.textAlign = right ? 'right' : 'left'; g.fillText(name, right ? x + 380 : x, 56); };
-    bar(36, f.hp / 100, '#ffd27a', '你 ' + Math.ceil(f.hp)); bar(608, f.fh / f.fm, '#ffd27a', '對手 ' + Math.ceil(f.fh), true);
+    bar(36, f.hp / 100, '#ffd27a', '你 ' + Math.ceil(f.hp)); bar(608, f.fh / f.fm, '#ffd27a', (f.duel ? '朋友 ' : '對手 ') + Math.ceil(f.fh), true);
     g.textAlign = 'center'; g.fillStyle = '#fff3df'; g.font = '900 74px ' + F1; g.fillText(sec, 512, 116); g.font = '900 92px ' + F1; g.fillText(text, 512, 246, 960); ht.needsUpdate = true;
   }
   let hx = 0, hz = 0, by = 0, time = 0; const headPos = new G.Vector3(0, 1.6, -.8);
+  function bend(a) { // elbow and glove direction from shoulder and hand
+    const s = a.s;
+      a.g.position.copy(a.pos); mid.copy(a.pos).sub(a.sh); const L = mid.length(), l = Math.max(.3, L / 2 + .01), out = Math.sqrt(Math.max(0, l * l - L * L / 4));
+      mid.multiplyScalar(.5).add(a.sh); mid.x += s * out * .55; mid.y -= out * .8; link(a.a, a.sh, mid); link(a.b, mid, a.pos); a.el.position.copy(mid);
+      tmp.copy(a.pos).sub(mid).normalize(); a.g.quaternion.setFromUnitVectors(new G.Vector3(0, 0, -1), tmp);
+  }
+  const rl = new G.Vector3();
+  /** f.rp: friend's left hand, right hand, eyes (metres) and head yaw, pitch, roll. They face me, so x flips and z runs the other way. */
+  function friend(f, dt, k, down) {
+    const q = f.rp, e = 1 - Math.exp(-dt * 28), sy = Math.max(.6, Math.min(1.15, q[7] / 1.6));
+    root.position.lerp(rl.set(-q[6] * .75, 0, -.8 - f.bk * .05), e); root.rotation.x = down ? -1.5 * Math.min(1, k * k * 1.1) : 0; shade.position.set(root.position.x, .012, -.8);
+    body.position.y = 0; body.scale.y += (sy - body.scale.y) * e;
+    hd.position.lerp(rl.set(-q[6] - root.position.x + f.kx * f.hk * .09, q[7], -.78 - q[8] - root.position.z - f.hk * .1), e);
+    hd.rotation.set(-q[10] - f.hk * .5, q[9] + f.kx * f.hk * .7, -q[11]); headPos.copy(hd.position).add(root.position); mouth.scale.y = down ? .9 : .5;
+    for (const a of arms) { const o = a.s < 0 ? 3 : 0; a.sh.y = 1.41 * body.scale.y; a.pos.lerp(rl.set(-q[o] - root.position.x, q[o + 1], Math.min(-.15, -.8 - q[o + 2]) - root.position.z), e); bend(a); }
+  }
   function draw(f, dt, on, text) {
     root.visible = shade.visible = on; hud.visible = on && f.ph !== 'demo'; red2.visible = on && f.hurt > .01; if (!on) return;
     time += dt; const k = Math.min(f.k, 1), e = 1 - Math.exp(-dt * 16), down = f.act === 'down', bob = down ? 0 : Math.sin(time * 5) * .012;
+    root.visible = !f.duel || !!f.rp; shade.visible = root.visible;
+    if (f.duel) { if (f.rp) friend(f, dt, k, down); } else {
+    body.scale.y = 1; for (const a of arms) a.sh.y = 1.41;
     const step = f.act === 'punch' ? .12 * k : f.act === 'recover' ? .12 * (1 - k) : f.act === 'wind' ? -.05 * k : 0;
     root.position.set(f.x, 0, -.8 + step - f.bk * .06); root.rotation.x = down ? -1.5 * Math.min(1, k * k * 1.1) : 0; shade.position.set(f.x, .012, root.position.z - (down ? .7 * k : 0));
     hx += (f.kx * f.hk * .09 - hx) * e; hz += (-f.hk * .1 - hz) * e; by += ((f.act === 'stun' ? -.06 : 0) - by) * e;
@@ -334,9 +358,8 @@ const foe = (() => {
       if (mine && f.act === 'wind') tmp.lerp(mid.set(s * .32, 1.42, -.02), Math.min(1, k * 1.6));
       if (mine && f.act === 'punch') { fast = true; tmp.set(s * .32, 1.42, -.02).lerp(mid.set(f.ax - root.position.x, f.ay, f.az - root.position.z), k * k); }
       tmp.y += bob; if (fast) a.pos.copy(tmp); else a.pos.lerp(tmp, e);
-      a.g.position.copy(a.pos); mid.copy(a.pos).sub(a.sh); const L = mid.length(), l = Math.max(.3, L / 2 + .01), out = Math.sqrt(Math.max(0, l * l - L * L / 4));
-      mid.multiplyScalar(.5).add(a.sh); mid.x += s * out * .55; mid.y -= out * .8; link(a.a, a.sh, mid); link(a.b, mid, a.pos); a.el.position.copy(mid);
-      tmp.copy(a.pos).sub(mid).normalize(); a.g.quaternion.setFromUnitVectors(new G.Vector3(0, 0, -1), tmp);
+      bend(a);
+    }
     }
     if (hud.visible) drawHud(f, text); red2.position.copy(gym.cam.position); red2.material.opacity = Math.min(f.hurt, 1) * .4;
   }
@@ -356,12 +379,13 @@ function endFight(win) { F.ph = 'over'; F.t = 0; F.up = 0; F.msg = win === null 
 /** my glove against the opponent; t is the glove position, d its velocity. Pushes t out of what it touches. */
 const PARTS = [[0, 0, .125, 'head'], [-.36, 0, .19, 'body'], [-.56, 0, .18, 'body']], cN = new THREE.Vector3();
 function foeTouch(o, t, d) {
-  if (F.act === 'down') return; let touch = '';
-  if (F.g > .5 && F.act !== 'stun') for (const a of foe.arms) { cN.copy(t).sub(a.pos).sub(foe.root.position); const L = cN.length() || 1e-4; if (L < .155) { t.addScaledVector(cN, (.155 - L) / L); touch = 'block'; break; } }
-  if (!touch) for (const [y, , R, name] of PARTS) { const h = foe.headPos; cN.set(t.x - (name === 'head' ? h.x : F.x), t.y - h.y - y, t.z - (name === 'head' ? h.z : foe.root.position.z)); const L = cN.length() || 1e-4, m = R + .07; if (L < m) { t.addScaledVector(cN, (m - L) / L); touch = name; cN.divideScalar(L); break; } }
+  if (F.act === 'down' || !foe.root.visible) return; let touch = '';
+  if (F.duel || (F.g > .5 && F.act !== 'stun')) for (const a of foe.arms) { cN.copy(t).sub(a.pos).sub(foe.root.position); const L = cN.length() || 1e-4; if (L < .155 && (!F.duel || a.pos.z < .4)) { t.addScaledVector(cN, (.155 - L) / L); touch = 'block'; break; } }
+  if (!touch) for (const [y, , R, name] of PARTS) { const h = foe.headPos; cN.set(t.x - (name === 'head' ? h.x : foe.root.position.x), t.y - h.y - y, t.z - (name === 'head' ? h.z : foe.root.position.z)); const L = cN.length() || 1e-4, m = R + .07; if (L < m) { t.addScaledVector(cN, (m - L) / L); touch = name; cN.divideScalar(L); break; } }
   if (!touch) { o.in = false; return; }
   const sp = d.length(); if (o.in || o.cool > 0 || F.ph !== 'on' || paused || mirror() || sp < 1.1 || d.z > .3 * sp) { o.in = true; return; }
   o.in = true; o.cool = .22; F.best = Math.max(F.best, sp);
+  if (F.duel) { strike(o, touch, sp); return; }
   if (touch === 'block') { F.fh = Math.max(1, F.fh - 1); say('被擋住了', .6); tone(260, 120, .09, .3, o.side * .3, 'triangle'); return; }
   let dmg = Math.min(12, 3 + sp * 1.1) * (touch === 'head' ? 1 : .7); const counter = F.act === 'recover' || F.act === 'stun'; if (counter) dmg *= 1.4;
   F.fh = Math.max(0, F.fh - dmg); F.hits++; gym.onHit2(Math.min(1, dmg / 12), o.side); if (touch === 'head') { F.hk = Math.min(1, .4 + dmg / 14); F.kx = -o.side; } else F.bk = 1;
@@ -379,7 +403,81 @@ function land() { // the opponent's punch arrives
   if (guard) { say('擋住了！'); tone(230, 110, .1, .35, 0, 'triangle'); } else { say('被打中 −' + Math.round(dmg)); F.hurt = 1; tone(110, 38, .28, .9); tone(420, 90, .05, .3, 0, 'square'); try { navigator.vibrate?.(60); } catch {} }
   if (F.hp <= 0) endFight(false);
 }
+// ---- friend duel: each side reports its own pose, health and the hits it landed; the room's host keeps the clock ----
+const ROOM = 'vr-punch-room-9k2f-';
+const R = { run: 0, node: null, conn: null, host: false, code: '', st: '', heard: 0, seq: 0, got: -1, rd: 0, ready: 0, theirs: 0, hits: [], hid: Date.now(), seen: 0, wins: [0, 0], at: 0 };
+const linked = () => !!R.conn?.open && performance.now() - R.heard < 4000;
+function closeRoom() { R.run++; try { R.node?.destroy(); } catch {} R.node = R.conn = null; }
+function openRoom(host, code) {
+  closeRoom(); const id = R.run, live = () => id === R.run; Object.assign(R, { host, code, got: -1, ready: 0, theirs: 0, hits: [] });
+  const again = ms => { if (!live()) return; const n = ++R.run; try { R.node?.destroy(); } catch {} R.node = R.conn = null; setTimeout(() => { if (n === R.run) openRoom(host, code); }, ms); };
+  R.st = host ? '正在開房間…' : '正在加入房間…'; if (!window.Peer) { R.st = '連線元件載入失敗'; return; }
+  const use = c => {
+    c.on('open', () => { if (!live()) { c.close(); return; } if (host && linked() && R.conn !== c) { c.send({ full: 1 }); setTimeout(() => c.close(), 500); return; } const old = R.conn; R.conn = c; R.heard = performance.now(); R.got = -1; R.ready = R.theirs = 0; R.seen = 0; if (old && old !== c) old.close(); });
+    c.on('data', m => { if (!live() || !m || typeof m !== 'object') return; if (m.full) { R.st = '房間已滿'; return; } if (c === R.conn) fromFriend(m); });
+    c.on('close', () => { if (!live() || (R.conn && R.conn !== c)) return; if (host) { R.conn = null; R.st = '等待朋友，房號 ' + code; } else again(1500); });
+  };
+  if (host) {
+    R.node = new Peer(ROOM + code, PEER_OPTS); const node = R.node;
+    node.on('open', () => { if (live()) R.st = '等待朋友，房號 ' + code; }); node.on('connection', use);
+    node.on('error', () => { if (live() && !linked()) { R.st = '房間連線重試中…'; again(2500); } });
+    node.on('disconnected', () => setTimeout(() => { if (live() && !node.destroyed && node.disconnected) node.reconnect(); }, 2000));
+  } else {
+    R.node = new Peer(PEER_OPTS); const node = R.node; setTimeout(() => { if (live() && !R.conn) again(0); }, 12000);
+    node.on('open', () => { if (live()) use(node.connect(ROOM + code, { reliable: false, serialization: 'json' })); });
+    node.on('error', e => { if (live() && !linked()) { R.st = e.type === 'peer-unavailable' ? '找不到房間 ' + code : '連線重試中…'; const keep = R.st; again(2500); R.st = keep; } });
+  }
+}
+function round(rd) { const old = F; F = Object.assign(newFight('count'), { duel: true, rp: old.rp, fh: 100, fm: 100 }); Object.assign(R, { rd, ready: 0, theirs: 0, hits: [] }); for (const o of gym.hands) o.in = false; }
+function finish(w) { // w: 1 host won, 2 guest won, 0 draw
+  const won = w === 0 ? null : (w === 1) === R.host; R.w = w; if (won === true) F.fh = Math.min(F.fh, F.hp <= 0 ? 0 : F.fh); endFight(won); act(won && F.fh <= 0 ? 'down' : 'idle', .7);
+  if (won !== null) R.wins[won ? 0 : 1]++; F.msg += '　' + R.wins.join(' : ');
+}
+function strike(o, touch, sp) { // I landed one on my friend
+  const dmg = touch === 'block' ? .5 : Math.min(8, 1.5 + sp * .75) * (touch === 'head' ? 1 : .7);
+  R.hits.push([++R.hid, R.rd, Math.round(dmg * 10) / 10, touch === 'block' ? 0 : touch === 'head' ? 1 : 2, o.side]); if (R.hits.length > 12) R.hits.shift();
+  if (touch === 'block') { say('被擋住了', .6); tone(260, 120, .09, .3, o.side * .3, 'triangle'); return; }
+  F.hits++; gym.onHit2(Math.min(1, dmg / 7), o.side); if (touch === 'head') { F.hk = Math.min(1, .4 + dmg / 9); F.kx = -o.side; } else F.bk = 1; say((touch === 'head' ? '頭部 ' : '身體 ') + Math.round(dmg));
+}
+const fin = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
+function fromFriend(m) {
+  if (!fin(m.s, 0, 1e12) || m.s <= R.got || !Array.isArray(m.p) || m.p.length !== 12 || !m.p.every(x => fin(x, -7000, 7000)) || !fin(m.hp, 0, 100) || !fin(m.rd, 0, 1e6)) return;
+  R.got = m.s; R.heard = performance.now(); if (!F.duel) return; F.rp = m.p.map(x => x / 1000); R.theirs = +m.rdy || 0;
+  if (!R.host) {
+    if (m.rd !== R.rd) { const fresh = m.ph === 'count' || m.ph === 'on'; if (fresh) round(m.rd); else { R.rd = m.rd; R.ready = 0; } if (fresh && m.ph === 'on') { F.ph = 'on'; bell(); } }
+    if (fin(m.t, 0, 9) && F.ph === 'count') { const a = Math.floor(F.t), b = Math.floor(m.t); F.t = m.t; if (a !== b && b > 0) tone(660, 660, .1, .25); }
+    if (m.ph === 'on' && F.ph === 'count') { F.ph = 'on'; say('開打！'); bell(); } if (m.ph === 'on' && fin(m.tl, 0, 90)) F.tl = m.tl;
+  }
+  if (m.rd === R.rd && F.ph !== 'lobby') F.fh = m.hp;
+  if (Array.isArray(m.h)) for (const h of m.h.slice(0, 12)) {
+    if (!Array.isArray(h) || !fin(h[0], 1, 1e15) || h[0] <= R.seen) continue; R.seen = h[0]; if (h[1] !== R.rd || F.ph !== 'on' || !fin(h[2], 0, 8)) continue;
+    F.hp = Math.max(0, F.hp - h[2]); if (h[3] === 0) { say('擋住了！', .6); tone(230, 110, .1, .3, 0, 'triangle'); } else { say('被打中 −' + Math.round(h[2])); F.hurt = Math.min(1, .4 + h[2] / 10); tone(110, 38, .28, .8); tone(420, 90, .05, .3, 0, 'square'); }
+  }
+  if (!R.host && m.rd === R.rd && m.ph === 'over' && F.ph !== 'over' && F.ph !== 'lobby') finish(m.w === 1 || m.w === 2 ? m.w : 0);
+}
+const ang = new THREE.Euler();
+function tickDuel(dt, live) {
+  paused = false; decay(dt); F.mt -= dt; if (F.mt <= 0 && F.ph !== 'over') F.msg = '';
+  if (!linked()) { if (F.ph !== 'lobby') { F.ph = 'lobby'; F.act = 'idle'; } if (R.heard && R.conn) R.st = '朋友斷線了，等待重新加入'; F.rp = null; F.msg = R.st; F.up = 0; R.ready = 0; if (!R.host && R.conn && performance.now() - R.heard > 7000) openRoom(false, R.code); return; }
+  if (F.ph === 'lobby' || F.ph === 'over') {
+    F.t += F.ph === 'over' ? dt : 0; const high = live && gym.hands.every(o => o.pos.y > gym.cam.position.y + .1); F.up = high && (F.ph === 'lobby' || F.t > 2) ? F.up + dt : 0;
+    if (F.up > 1 && R.ready !== R.rd + 1) { R.ready = R.rd + 1; tone(880, 880, .2, .25); }
+    const mineOk = R.ready === R.rd + 1, theirOk = R.theirs === R.rd + 1; if (F.ph === 'lobby' || F.t > 3) F.msg = mineOk ? '等朋友舉手準備' : theirOk ? '朋友好了，換你舉手' : '雙手舉高準備';
+    if (R.host && mineOk && theirOk) round(R.rd + 1);
+  } else if (R.host) {
+    if (F.ph === 'count') { const a = Math.floor(F.t); F.t -= dt; const b = Math.floor(F.t); if (a !== b && b > 0) tone(660, 660, .1, .25); if (F.t <= 1) { F.ph = 'on'; say('開打！'); bell(); } }
+    else { F.tl = Math.max(0, F.tl - dt); const a = F.hp, b = F.fh; if (a <= 0 || b <= 0 || F.tl <= 0) finish(Math.abs(a - b) < .5 ? 0 : a > b ? 1 : 2); }
+  }
+}
+function toFriend(now) {
+  if (!R.conn?.open || now - R.at < 30 || R.conn.dataChannel.bufferedAmount > 4000) return; R.at = now;
+  const [l, r] = gym.hands, c = gym.cam.position; ang.setFromQuaternion(gym.cam.quaternion, 'YXZ');
+  const m = { s: ++R.seq, p: [...l.pos.toArray(), ...r.pos.toArray(), ...c.toArray(), ang.y, ang.x, ang.z].map(x => Math.round(x * 1000)), hp: Math.round(F.hp * 10) / 10, rd: R.rd, rdy: R.ready, h: R.hits };
+  if (R.host) Object.assign(m, { ph: F.ph, t: Math.max(0, F.t), tl: F.tl, w: R.w || 0 }); try { R.conn.send(m); } catch {}
+}
+function startDuel(host, code) { R.rd = 0; R.wins = [0, 0]; R.heard = 0; F = Object.assign(newFight('lobby'), { duel: true, rp: null, fh: 100, fm: 100 }); openRoom(!!host, code); }
 function tick(dt, live) {
+  if (F.duel) { tickDuel(dt, live); return; }
   if (F.ph === 'off' || F.ph === 'demo') return; paused = !live || count > 0;
   if (F.ph === 'over') { decay(dt); F.t += dt; const h = gym.hands, high = live && h.every(o => o.pos.y > gym.cam.position.y + .1); F.up = F.t > 2 && high ? F.up + dt : 0; if (F.up > 1) startFight(F.lv); return; }
   if (paused) return; decay(dt); F.mt -= dt; if (F.mt <= 0) F.msg = '';
@@ -396,18 +494,18 @@ function tick(dt, live) {
     else { act('idle', 1); F.next = rnd(...L.gap); }
   }
 }
-function hudText(live) { return count ? '校正 ' + count : F.ph === 'over' ? (F.t > 2.5 && Math.floor(F.t / 2) % 2 ? '雙手舉高，再打一場' : F.msg) : !live ? '看不到你，暫停中' : F.ph === 'count' ? '準備 ' + Math.max(1, Math.floor(F.t)) : F.msg; }
+function hudText(live) { if (F.duel && !count) return !live && F.ph !== 'over' && F.rp ? '鏡頭看不到你' : F.ph === 'count' ? '準備 ' + Math.max(1, Math.floor(F.t)) : F.msg; return count ? '校正 ' + count : F.ph === 'over' ? (F.t > 2.5 && Math.floor(F.t / 2) % 2 ? '雙手舉高，再打一場' : F.msg) : !live ? '看不到你，暫停中' : F.ph === 'count' ? '準備 ' + Math.max(1, Math.floor(F.t)) : F.msg; }
 let sentAt = 0, sentOff = true;
 function share(now) { // phone -> tracker
   if (role !== 'vr' || !conn?.open || now - sentAt < 66) return; sentAt = now;
   if (F.ph === 'off') { if (!sentOff) { sentOff = true; } send({ g: null }); return; }
-  sentOff = false; const g = { ph: F.ph, act: F.act, msg: F.msg }; for (const k of NUM) g[k] = Math.round(F[k] * 1000) / 1000; send({ g });
+  sentOff = false; const g = { ph: F.ph, act: F.act, msg: F.msg }; for (const k of NUM) g[k] = Math.round(F[k] * 1000) / 1000; if (F.duel) { g.duel = 1; if (F.rp) g.rp = F.rp; } send({ g });
 }
 function readShare(g) { // tracker <- phone
   if (!g || typeof g !== 'object' || !NUM.every(k => Number.isFinite(g[k])) || !(g.fm > 0) || !(g.dur > 0)) return;
-  for (const k of NUM) F[k] = g[k]; F.ph = ['count', 'on', 'over'].includes(g.ph) ? g.ph : 'count'; F.act = String(g.act).slice(0, 10); F.msg = String(g.msg).slice(0, 24);
+  for (const k of NUM) F[k] = g[k]; F.duel = !!g.duel; F.rp = Array.isArray(g.rp) && g.rp.length === 12 && g.rp.every(Number.isFinite) ? g.rp : null; F.ph = ['count', 'on', 'over', 'lobby'].includes(g.ph) ? g.ph : 'count'; F.act = String(g.act).slice(0, 10); F.msg = String(g.msg).slice(0, 24);
 }
-function command(mode, lv) { if (mode === 'fight') startFight(lv); else F = newFight('off'); }
+function command(mode, lv, q) { closeRoom(); if (mode === 'duel' && /^\d{6}$/.test(q?.room)) startDuel(q.host, q.room); else if (mode === 'fight') startFight(lv); else F = newFight('off'); }
 
 // ---- link: the two devices talk directly over WebRTC; a pairing code lets them find each other ----
 const PEER_OPTS = {}; // empty = the free public PeerJS matching server; put {host, port, path, secure} here to use your own
@@ -420,7 +518,7 @@ const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 100
 function closeLink() { linkRun++; try { node?.destroy(); } catch {} node = conn = peer = null; mine = {}; }
 function hook(c) {
   c.on('data', m => { if (c !== conn || !m || typeof m !== 'object') return; peer = { presence: m }; onPeers(); });
-  c.on('open', () => { if (conn && conn !== c) try { conn.close(); } catch {} conn = c; send({}); if (role === 'trk') netText('手機已連上'); });
+  c.on('open', () => { if (conn && conn !== c) try { conn.close(); } catch {} conn = c; send({}); if (role === 'trk') { netText('手機已連上'); if (F.duel) { closeRoom(); F = newFight('off'); } } });
 }
 function openLink(tries = 0) {
   const id = ++linkRun, live = () => id === linkRun;
@@ -431,7 +529,7 @@ function openLink(tries = 0) {
     S.code ||= newCode(); save(); $('code').textContent = S.code.slice(0, 3) + ' ' + S.code.slice(3); netText('正在準備配對碼…');
     node = new Peer(ID + S.code, PEER_OPTS);
     node.on('open', () => live() && !conn && netText('等待手機加入'));
-    node.on('connection', c => { if (!live()) return; hook(c); c.on('close', () => { if (live() && conn === c) { conn = peer = null; netText('手機已離線，等待重新加入'); } }); });
+    node.on('connection', c => { if (!live()) return; hook(c); c.on('close', () => { if (live() && conn === c) { conn = peer = null; F = newFight('off'); netText('手機已離線，等待重新加入'); } }); });
     node.on('error', e => {
       if (!live()) return;
       if (e.type === 'unavailable-id') { if (tries < 3) again(2500, tries + 1); else { S.code = newCode(); again(100, 0); } } // a reload keeps the old code busy for a moment
@@ -458,7 +556,7 @@ function onPeers() {
     lastEcho = m.e; const r = performance.now() - m.e; if (r > 0 && r < 5000) { rtt = rtt === null ? r : rtt * .8 + r * .2; $('nNet').textContent = Math.round(rtt / 2) + ' ms'; }
   }
 }
-function meta(m) { const q = m.cmd; if (q && Number.isFinite(q.n) && q.n !== cmdN) { cmdN = q.n; command(q.mode, q.lv); } const c = +m.cd || 0; if (c !== count) { count = c; if (c) tone(660, 660, .1, .25); } if (Number.isFinite(m.c) && m.c !== calN) { calN = m.c; if (calN) { recentre(); tone(990, 990, .3, .3); } } }
+function meta(m) { const q = m.cmd; if (q && Number.isFinite(q.n) && q.n !== cmdN) { cmdN = q.n; command(q.mode, q.lv, q); } const c = +m.cd || 0; if (c !== count) { count = c; if (c) tone(660, 660, .1, .25); } if (Number.isFinite(m.c) && m.c !== calN) { calN = m.c; if (calN) { recentre(); tone(990, 990, .3, .3); } } }
 
 // ---- look: phone gyroscope, or drag ----
 let gyro = null, yaw0 = 0, dragYaw = 0, dragPitch = -.12;
@@ -477,12 +575,14 @@ $('gl').addEventListener('dblclick', recentre);
 // ---- screens ----
 const screens = ['home', 'track', 'phone', 'vr'], host = { home: 'homeView', track: 'trackView', vr: 'vr' };
 let at = 'home', stereo = false; F = newFight('demo');
-function go(s) { at = s; F = newFight(s === 'home' ? 'demo' : 'off'); wasShared = false; for (const k of screens) $(k).hidden = k !== s; if (host[s]) $(host[s]).prepend($('gl')); pose = null; gym.stat.hits = 0; gym.stat.best = 0; scrollTo(0, 0); }
+function go(s) { closeRoom(); at = s; F = newFight(s === 'home' ? 'demo' : 'off'); wasShared = false; for (const k of screens) $(k).hidden = k !== s; if (host[s]) $(host[s]).prepend($('gl')); pose = null; gym.stat.hits = 0; gym.stat.best = 0; scrollTo(0, 0); }
 $('goPhone').onclick = () => go('phone');
 $('join').value = S.join;
 $('recode').onclick = () => { S.code = newCode(); save(); openLink(); };
 $('lv').value = S.lv; $('lv').onchange = e => { S.lv = e.target.value; save(); };
-const order = mode => { wake(); send({ cmd: { n: Date.now(), mode, lv: S.lv } }); if (!mirror()) command(mode, S.lv); };
+const order = (mode, x = {}) => { wake(); const q = { n: Date.now(), mode, lv: S.lv, ...x }; send({ cmd: q }); if (!peer) command(mode, S.lv, q); $('roomSt').textContent = mode === 'duel' ? '' : '一人開房間，另一人輸入房號。'; };
+$('mkRoom').onclick = () => { const room = newCode(); order('duel', { host: 1, room }); note('把房號 ' + room.slice(0, 3) + ' ' + room.slice(3) + ' 告訴朋友。'); };
+$('joinRoom').onclick = () => { const room = $('roomIn').value.replace(/\D/g, ''); if (room.length !== 6) { note('請輸入朋友給的 6 位數房號。'); $('roomIn').focus(); return; } order('duel', { host: 0, room }); note('正在加入朋友的房間 ' + room + '。'); };
 $('fight').onclick = () => { order('fight'); note(peer ? '對戰開始，畫面在手機上。' : '手機還沒連上，先在這台預覽對戰。'); };
 $('bagMode').onclick = () => { order('bag'); note('打沙包模式。'); };
 $('back').onclick = () => go('home');
@@ -490,7 +590,7 @@ $('back').onclick = () => go('home');
 // ---- computer ----
 let model = null, solver = null, stream = null, run = 0, seq = 0, ticks = [], inf = 0;
 const note = t => $('note').textContent = t;
-async function getModel() { model?.close?.(); model = null; $('calib').disabled = $('fight').disabled = true; model = await loadModel(S.model, note); note('站到鏡頭前，看到骨架後先按「校正」，再按「開始對戰」。'); $('calib').disabled = $('fight').disabled = false; }
+async function getModel() { model?.close?.(); model = null; for (const b of ['calib', 'fight', 'mkRoom', 'joinRoom']) $(b).disabled = true; model = await loadModel(S.model, note); note('站到鏡頭前，看到骨架後先按「校正」，再按「開始對戰」。'); for (const b of ['calib', 'fight', 'mkRoom', 'joinRoom']) $(b).disabled = false; }
 $('model').onchange = async e => { S.model = e.target.value; save(); e.target.disabled = true; try { await getModel(); } catch { note('模型載入失敗，請重新整理再試。'); } e.target.disabled = false; };
 $('goTrack').onclick = async () => {
   wake(); stayAwake(); role = 'trk'; go('track'); const id = ++run; note('請允許使用鏡頭…');
@@ -565,10 +665,10 @@ function frame(now) {
   let live = true; if (at === 'home') demo(now); else { if (at === 'track' || at === 'vr') live = aim(performance.now()); }
   if (at === 'vr') { const turn = stereo && innerHeight > innerWidth; $('turn').hidden = !turn; }
   const duel = F.ph !== 'off'; gym.setMode(!duel, duel ? foeTouch : null);
-  look(); if (mirror()) decay(dt); else tick(dt, live); foe.draw(F, dt, duel, hudText(live)); gym.step(target, head, dt); share(now);
+  look(); if (mirror()) decay(dt); else tick(dt, live); foe.draw(F, dt, duel, hudText(live)); gym.step(target, head, dt); share(now); if (F.duel && !mirror()) toFriend(now);
   const s = gym.stat;
   if (!duel) { if (count) gym.board(String(count), '面向鏡頭，雙手向前伸'); else if (at === 'vr' && !peer) gym.board('等待追蹤器', '配對碼 ' + S.join); else if (!live) gym.board('看不到你', '請站到鏡頭前'); else gym.board('命中 ' + s.hits, '最快 ' + s.best.toFixed(1) + ' m/s'); }
-  if (at === 'track') $('nHit').textContent = duel ? F.hits : s.hits;
+  if (at === 'track') $('nHit').textContent = duel ? F.hits : s.hits; if (at === 'track' && F.duel) { const t = hudText(live); if ($('roomSt').textContent !== t) $('roomSt').textContent = t; }
   gym.render(at === 'vr' && stereo, S.lens);
 }
 requestAnimationFrame(frame);
