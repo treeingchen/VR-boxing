@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>揮拳測試</title>
+<meta name="description" content="用電腦或 iPad 的鏡頭追蹤雙手，在手機 VR 眼鏡裡打沙包。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="揮拳測試">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12302f;--ink:#fff3df;--dim:#c3d3c8;--red:#e8452c;--line:#3c6460;--panel:#0c2322}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+h1{font-size:clamp(40px,8vw,52px);line-height:1.05;font-weight:900;margin:0 0 10px}
+h2{font-size:20px;line-height:1.3;margin:0}
+p{margin:0}
+button{font:inherit;font-weight:500;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:48px;padding:8px 18px;cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:900}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+#code{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+#join{font:inherit;font-size:28px;font-weight:900;width:100%;min-height:56px;padding:4px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+select{font:inherit;min-height:44px;width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+canvas#gl{display:block;width:100%;height:100%;touch-action:none}
+.view{position:relative;overflow:hidden;background:#071716}
+#home{min-height:100%;display:grid;grid-template-rows:minmax(260px,1fr) auto}
+#home .foot{padding:24px max(5vw,16px) 28px;display:grid;gap:18px;background:var(--bg)}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.roles button{text-align:left;padding:14px 18px}
+.roles b{display:block;font-size:20px}
+.roles span{font-weight:400}
+#track{padding:16px max(3vw,16px) 28px;display:grid;gap:14px;max-width:1240px;margin:auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.pair .view{aspect-ratio:4/3;border-radius:8px}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+#cd{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:900;text-shadow:0 4px 0 #0008;z-index:2}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;border-block:1px solid var(--line);padding:12px 0}
+.nums b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.nums span{color:var(--dim);font-size:14px}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 24px}
+#note,#phoneNote{min-height:1.55em}
+#phone{padding:24px max(5vw,16px);display:grid;gap:16px;max-width:640px;margin:auto}
+#phone ol{margin:0;padding-left:1.4em;display:grid;gap:6px}
+#vr{position:fixed;inset:0;background:#000}
+#turn{position:absolute;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;padding:24px;z-index:3;gap:12px}
+#exit{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:4;min-height:44px;opacity:.7}
+</style></head><body>
+<main id="home">
+ <div class="view" id="homeView"><canvas id="gl"></canvas></div>
+ <div class="foot">
+  <div><h1>揮拳測試</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p></div>
+  <div class="roles">
+   <button class="main" id="goTrack"><b>這台是電腦或 iPad</b><span>用視訊鏡頭追蹤雙手</span></button>
+   <button id="goPhone"><b>這台是手機</b><span>放進 VR 眼鏡看畫面</span></button>
+  </div>
+  </div>
+</main>
+<main id="track" hidden>
+ <div class="bar"><div><h2>配對碼 <span id="code">–</span></h2><p id="link" role="status">等待手機加入</p></div><div class="bar"><button id="calib" class="main" disabled>校正（5 秒後）</button><button id="recode">換配對碼</button><button id="stop">關閉鏡頭並返回</button></div></div>
+ <div class="pair"><div class="view" id="cam"><video id="video" playsinline muted></video><canvas id="skel"></canvas><div id="cd" hidden></div></div><div class="view" id="trackView"></div></div>
+ <p id="note" role="status"></p>
+ <div class="nums"><div><b id="nFps">–</b><span>每秒追蹤次數</span></div><div><b id="nInf">–</b><span>辨識耗時</span></div><div><b id="nNet">–</b><span>傳到手機（估計）</span></div><div><b id="nHit">0</b><span>命中沙包</span></div></div>
+ <div class="sets">
+  <label>手臂長度 <output id="oReach"></output><input type="range" id="reach" min="0.7" max="1.5" step="0.05"></label>
+  <label>往前出拳靈敏度 <output id="oDepth"></output><input type="range" id="depth" min="0.7" max="2.2" step="0.05"></label>
+  <label>平滑程度 <output id="oSmooth"></output><input type="range" id="smooth" min="0" max="10" step="1"></label>
+  <label>辨識模型<select id="model"><option value="lite">快速（延遲低）</option><option value="full">精準（需要較快的電腦）</option></select></label>
+ </div>
+ <p>站在鏡頭前約 1.5 到 2 公尺，拍到頭到腰。校正時面向鏡頭，雙手向前伸。測試中請讓這個分頁保持在最前面。</p>
+</main>
+<main id="phone" hidden>
+ <h2>手機準備</h2>
+ <ol><li>先在電腦或 iPad 上按「這台是電腦或 iPad」。</li><li>關閉手機的直向鎖定，再把手機轉橫。</li><li>按下方按鈕，允許動作感測，然後放進 VR 眼鏡。</li><li>面向鏡頭，等校正倒數結束。</li></ol>
+ <label>配對碼<input id="join" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 位數"></label>
+ <label>左右畫面靠攏程度 <output id="oLens"></output><input type="range" id="lens" min="0" max="0.4" step="0.02"></label>
+ <p>看到疊影時，調整這個數值再試。</p>
+ <button class="main" id="enter">進入 VR 畫面</button>
+ <button id="flat">不分割畫面，直接預覽</button>
+ <button id="back">返回</button>
+ <p id="phoneNote" role="status"></p>
+</main>
+<div id="vr" hidden><div id="turn" hidden><h2>請把手機轉橫</h2><p>如果畫面沒有跟著轉，請關閉直向鎖定。</p></div><button id="exit">離開</button></div>
+<video id="awake" src="data:video/mp4;base64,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AG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAxAAAACGZyZWUAAAagbWRhdAAAAq0GBf//qdxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgxMTMgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAImWIhAAU//73x0/ApurcIsudRT0hIa7A/1JtCiTED8nfSMEAAAALQZokbEFP/taNRoDeAgBMYXZjNjAuMzEuMTAyAAIwQA4AAAAIQZ5CeIIfAscBGCAHARggBwEYIAcBGCAHARggBwAAAAgBnmF0Q/8ExAEYIAcBGCAHARggBwEYIAcAAAAIAZ5jakP/BMUBGCAHARggBwEYIAcBGCAHAAAAEUGaaEmoQWiZTAgp//7WjUaBARggBwEYIAcBGCAHARggBwEYIAcAAAAKQZ6GRREsEP8CxwEYIAcBGCAHARggBwEYIAcAAAAIAZ6ldEP/BMUBGCAHARggBwEYIAcBGCAHAAAACAGep2pD/wTEARggBwEYIAcBGCAHARggBwEYIAcAAAAQQZqsSahBbJlMCCf//rUr7wEYIAcBGCAHARggBwEYIAcAAAAKQZ7KRRUsEP8CxwEYIAcBGCAHARggBwEYIAcAAAAIAZ7pdEP/BMQBGCAHARggBwEYIAcBGCAHARggBwAAAAgBnutqQ/8ExAEYIAcBGCAHARggBwEYIAcAAAAQQZrwSahBbJlMCCf//rUr7wEYIAcBGCAHARggBwEYIAcAAAAKQZ8ORRUsEP8CxwEYIAcBGCAHARggBwEYIAcAAAAIAZ8tdEP/BMUBGCAHARggBwEYIAcBGCAHARggBwAAAAgBny9qQ/8ExAEYIAcBGCAHARggBwEYIAcAAAAQQZs0SahBbJlMCCf//rUr7wEYIAcBGCAHARggBwEYIAcAAAAKQZ9SRRUsEP8CxwEYIAcBGCAHARggBwEYIAcBGCAHAAAACAGfcXRD/wTEARggBwEYIAcBGCAHARggBwAAAAgBn3NqQ/8ExAEYIAcBGCAHARggBwEYIAcAAAAQQZt4SahBbJlMCCX//rUr7wEYIAcBGCAHARggBwEYIAcBGCAHAAAACkGflkUVLBD/AsYBGCAHARggBwEYIAcBGCAHAAAACAGftXRD/wTFARggBwEYIAcBGCAHARggBwAAAAgBn7dqQ/8ExQEYIAcBGCAHARggBwEYIAcBGCAHAAAAEEGbvEmoQWyZTAgh//6qV94BGCAHARggBwEYIAcBGCAHAAAACkGf2kUVLBD/AscBGCAHARggBwEYIAcBGCAHAAAACAGf+XRD/wTEARggBwEYIAcBGCAHARggBwAAAAgBn/tqQ/8ExQEYIAcBGCAHARggBwEYIAcBGCAHAAAAEEGb/UmoQWyZTAh///6pnTUBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAH" loop playsinline hidden></video>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+// 3D gym: gloves, punching bag, mono and stereo rendering. Units are metres; the player faces -z.
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const EYE = V(0, 1.6, 0), CHEST = V(0, 1.36, 0.06);
+const REST = { lh: V(-.17, 1.2, -.27), rh: V(.17, 1.2, -.27), le: V(-.25, 1.05, 0), re: V(.25, 1.05, 0) };
+
+function makeGym(canvas) {
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b2221'); scene.fog = new THREE.Fog('#0b2221', 5, 13);
+  const cam = new THREE.PerspectiveCamera(78, 1, .03, 40); cam.position.copy(EYE);
+  const mat = (color, roughness = .7) => new THREE.MeshStandardMaterial({ color, roughness });
+  const mesh = (g, m, x = 0, y = 0, z = 0, parent = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
+  const tex = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+
+  scene.add(new THREE.HemisphereLight('#dff3ea', '#5a2a20', 1.5));
+  const key = new THREE.DirectionalLight('#ffe2b0', 2.6); key.position.set(-2, 4, 2.5); scene.add(key);
+
+  // floor, walls, windows
+  const floor = tex(1024, 1024, (g, w) => { g.fillStyle = '#8e2f25'; g.fillRect(0, 0, w, w); g.strokeStyle = '#74241d'; g.lineWidth = 6; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, w); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } g.strokeStyle = '#f4dfba'; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 180, 0, 7); g.stroke(); });
+  mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshStandardMaterial({ map: floor, roughness: .9 }), 0, 0, -1).rotation.x = -Math.PI / 2;
+  const wall = tex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#2c6662'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 16; y++) for (let x = -1; x < 17; x++) { g.fillStyle = ['#2f6c67', '#29605c', '#33726c'][(x * 7 + y * 5 + 21) % 3]; g.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); }
+    for (const x of [70, 700]) { g.fillStyle = '#143c3a'; g.fillRect(x, 60, 250, 170); const s = g.createLinearGradient(0, 60, 0, 230); s.addColorStop(0, '#ffcf80'); s.addColorStop(1, '#f08a5a'); g.fillStyle = s; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) g.fillRect(x + 10 + i * 59, 70 + j * 78, 53, 72); }
+    g.fillStyle = '#143c3a'; g.fillRect(0, h - 90, w, 90);
+  });
+  const wm = new THREE.MeshStandardMaterial({ map: wall, roughness: .95 });
+  for (const [x, z, r] of [[0, -5.5, 0], [-4.5, -1, Math.PI / 2], [4.5, -1, -Math.PI / 2], [0, 3.5, Math.PI]]) mesh(new THREE.PlaneGeometry(9, 4.5), wm, x, 2.25, z).rotation.y = r;
+  const steel = mat('#2a3a39', .4);
+  mesh(new THREE.BoxGeometry(9, .16, .16), steel, 0, 3.3, -.7);
+  // side bags for depth
+  for (const x of [-3.1, 3.1]) { mesh(new THREE.CapsuleGeometry(.2, .9, 6, 20), mat('#26343a', .5), x, 1.5, -2.8); mesh(new THREE.CylinderGeometry(.012, .012, 1.3), steel, x, 2.7, -2.8); }
+
+  // main bag hangs from a pivot
+  const PIV = V(0, 3.2, -.7), R = .17, bag = new THREE.Group(); bag.position.copy(PIV); scene.add(bag);
+  const leather = mat('#d98c2b', .42);
+  mesh(new THREE.CapsuleGeometry(R, .85, 8, 32), leather, 0, -1.95, 0, bag);
+  for (const y of [-1.52, -2.38]) mesh(new THREE.CylinderGeometry(R + .004, R + .004, .06, 32), mat('#7c2a1e', .5), 0, y, 0, bag);
+  mesh(new THREE.CylinderGeometry(.01, .01, 1.4), steel, 0, -.7, 0, bag);
+  const shadow = mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ color: '#2a0d0a', transparent: true, opacity: .5 }), 0, .01, -.7); shadow.rotation.x = -Math.PI / 2;
+
+  // gloves: local -z is forward
+  const glove = (color, side) => {
+    const g = new THREE.Group(), m = mat(color, .32);
+    mesh(new THREE.SphereGeometry(.075, 28, 20), m, 0, 0, -.01, g).scale.set(.95, .88, 1.15);
+    mesh(new THREE.CapsuleGeometry(.029, .055, 6, 14), m, side * -.062, .012, .012, g).rotation.x = 1.25;
+    mesh(new THREE.CylinderGeometry(.047, .052, .09, 24), mat('#fff3df', .6), 0, 0, .105, g).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(.05, .007, 8, 28), mat('#1b2b2a', .6), 0, 0, .15, g);
+    scene.add(g); return g;
+  };
+  const armGeo = new THREE.CylinderGeometry(.036, .046, 1, 18).translate(0, .5, 0), skin = mat('#c98a62', .7);
+  const hands = [['lh', 'le', '#e8452c', -1], ['rh', 're', '#2f7fd6', 1]].map(([h, e, c, side]) => ({ h, e, side, g: glove(c, side), arm: mesh(armGeo, skin), pos: REST[h].clone(), el: REST[e].clone(), prev: REST[h].clone(), cool: 0 }));
+
+  // scoreboard to the left of the bag
+  const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 320; const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
+  mesh(new THREE.PlaneGeometry(1.5, .47), new THREE.MeshBasicMaterial({ map: bt, fog: false }), -1.3, 2.05, -2.6).rotation.y = .4;
+  let boardKey = '';
+  const board = (big, small) => { const k = big + '|' + small; if (k === boardKey) return; boardKey = k; const g = bc.getContext('2d'); g.fillStyle = '#071716'; g.fillRect(0, 0, 1024, 320); g.strokeStyle = '#e8452c'; g.lineWidth = 12; g.strokeRect(6, 6, 1012, 308); g.textAlign = 'center'; g.fillStyle = '#fff3df'; g.font = '900 120px "Noto Sans TC","PingFang TC",sans-serif'; g.fillText(big, 512, 155, 960); g.fillStyle = '#ffd27a'; g.font = '500 60px "Noto Sans TC","PingFang TC",sans-serif'; g.fillText(small, 512, 260, 960); bt.needsUpdate = true; };
+
+  const sway = { x: 0, z: 0, vx: 0, vz: 0 }, stat = { hits: 0, best: 0, last: 0 };
+  let onHit = () => {};
+  const up = V(0, 1, 0), d = V(), t = V();
+
+  /** target: {lh,rh,le,re} vectors; head: vector */
+  function step(target, head, dt) {
+    const k = 1 - Math.exp(-dt * 45);
+    // world position of the bag axis at a height
+    const bx = y => PIV.x + sway.x * (PIV.y - y), bz = y => PIV.z + sway.z * (PIV.y - y);
+    for (const o of hands) {
+      o.pos.lerp(target[o.h], k); o.el.lerp(target[o.e], k); o.cool -= dt;
+      const p = o.pos, y = p.y; d.copy(p).sub(o.prev).divideScalar(Math.max(dt, .004)); o.prev.copy(p); t.copy(p);
+      if (y > .75 && y < 1.9) {
+        const nx = p.x - bx(y), nz = p.z - bz(y), len = Math.hypot(nx, nz) || 1e-4, min = R + .075;
+        if (len < min) {
+          const close = -(d.x * nx + d.z * nz) / len, sp = d.length();
+          if (close > .9 && o.cool <= 0) { o.cool = .2; stat.hits++; stat.last = sp; stat.best = Math.max(stat.best, sp); const f = Math.min(close, 9) * .11; sway.vx -= nx / len * f; sway.vz -= nz / len * f; onHit(Math.min(sp / 7, 1), o.side); }
+          t.x = bx(y) + nx / len * min; t.z = bz(y) + nz / len * min; // keep the glove on the surface
+        }
+      }
+      o.g.position.copy(t); d.copy(t).sub(o.el); const L = Math.max(d.length(), .05); d.divideScalar(L);
+      o.g.quaternion.setFromUnitVectors(V(0, 0, -1), d);
+      o.arm.position.copy(o.el); o.arm.quaternion.setFromUnitVectors(up, d); o.arm.scale.y = Math.max(L - .1, .05);
+    }
+    sway.vx += (-14 * sway.x - 1.6 * sway.vx) * dt; sway.vz += (-14 * sway.z - 1.6 * sway.vz) * dt; sway.x += sway.vx * dt; sway.z += sway.vz * dt;
+    bag.rotation.set(-sway.z, 0, sway.x); shadow.position.x = sway.x * 2; shadow.position.z = PIV.z + sway.z * 2;
+    cam.position.copy(EYE).add(head);
+  }
+
+  const eye = new THREE.PerspectiveCamera(80, 1, .03, 40);
+  function render(stereo, lens = 0) {
+    const box = canvas.parentElement, w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    const pr = Math.min(devicePixelRatio || 1, 2), s = gl.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h || gl.getPixelRatio() !== pr) { gl.setPixelRatio(pr); gl.setSize(w, h, false); }
+    if (!stereo) { gl.setScissorTest(false); gl.setViewport(0, 0, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); gl.render(scene, cam); return; }
+    gl.setScissorTest(true); const hw = Math.floor(w / 2); eye.aspect = hw / h;
+    for (const i of [-1, 1]) {
+      const x = i < 0 ? 0 : hw; gl.setViewport(x, 0, hw, h); gl.setScissor(x, 0, hw, h);
+      eye.updateProjectionMatrix(); eye.projectionMatrix.elements[8] = i * lens; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+      eye.quaternion.copy(cam.quaternion); eye.position.copy(cam.position).add(V(i * .032, 0, 0).applyQuaternion(cam.quaternion)); gl.render(scene, eye);
+    }
+  }
+  return { THREE, cam, step, render, board, stat, hands, sway, bag, set onHit(f) { onHit = f; } };
+}
+
+// Webcam -> arm positions in metres, player facing -z (towards the webcam).
+
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+class OneEuro { // low lag when fast, steady when still
+  constructor() { this.x = null; this.v = 0; }
+  next(x, dt, min) { if (this.x === null) return this.x = x; const a = c => 1 / (1 + 1 / (2 * Math.PI * c * dt)); this.v += a(1.5) * ((x - this.x) / dt - this.v); this.x += a(min + 2.2 * Math.abs(this.v)) * (x - this.x); return this.x; }
+}
+
+async function bytes(url, onProgress) {
+  const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status);
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress(n); }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+
+async function loadModel(kind, onProgress) {
+  const { FilesetResolver, PoseLandmarker } = await import(MP + '/vision_bundle.mjs');
+  const model = await bytes(`https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${kind}/float16/1/pose_landmarker_${kind}.task`, n => onProgress(`下載辨識模型 ${(n / 1e6).toFixed(1)} MB`));
+  onProgress('啟動辨識引擎…');
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = delegate => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numPoses: 1 });
+  try { return await make('GPU'); } catch { return await make('CPU'); }
+}
+
+function makeSolver() {
+  let f = {}, last = 0, cal = null, sum = null;
+  const num = (k, x, dt, min) => (f[k] ??= new OneEuro()).next(x, dt, min);
+  return {
+    startCal() { sum = { n: 0, yaw: 0, nx: 0, ny: 0, mx: 0, my: 0, w: 0 }; },
+    endCal() { if (!sum?.n) { sum = null; return false; } const c = {}; for (const k in sum) c[k] = sum[k] / sum.n; if (Math.abs(c.yaw) < .14) c.yaw = 0; cal = c; sum = null; f = {}; return true; },
+    /** returns {p: 5 points * xyz in metres (lh, rh, le, re relative to chest, head offset), v:[left,right]} */
+    solve(res, now, aspect, o) {
+      const im = res.landmarks?.[0], wo = res.worldLandmarks?.[0]; if (!im || !wo) return null;
+      const dt = Math.min(Math.max((now - last) / 1000, .005), .2); last = now;
+      const w = i => [-wo[i].x, -wo[i].y, wo[i].z], mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+      const L = w(11), R = w(12), mid = mix(L, R, .5);
+      const mx = (im[11].x + im[12].x) / 2, my = (im[11].y + im[12].y) / 2, wid = Math.hypot((im[11].x - im[12].x) * aspect, im[11].y - im[12].y);
+      const now1 = { yaw: Math.atan2(R[2] - L[2], R[0] - L[0]), nx: im[0].x, ny: im[0].y, mx, my, w: wid };
+      if (sum) { for (const k in now1) sum[k] += now1[k]; sum.n++; }
+      const c = cal || { ...now1, yaw: 0 }, m = .36 / Math.max(c.w, .05);
+      const clamp = (x, a) => Math.max(-a, Math.min(a, x));
+      const body = [clamp((c.mx - mx) * aspect * m, 1), clamp((c.my - my) * m, 1), 0], head = [clamp((c.nx - im[0].x) * aspect * m, 1), clamp((c.ny - im[0].y) * m, 1), 0];
+      const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+      const rel = a => { const x = a[0] - mid[0], y = a[1] - mid[1], z = a[2] - mid[2]; return [(x * cs + z * sn) * o.reach + body[0], y * o.reach + body[1], (z * cs - x * sn) * o.reach * o.depth]; };
+      const pts = [rel(mix(w(15), w(19), .6)), rel(mix(w(16), w(20), .6)), rel(w(13)), rel(w(14)), head], min = 4.5 - o.smooth * .4;
+      return { p: pts.flat().map((x, i) => num(i, x, dt, min)), v: [im[15].visibility > .4 ? 1 : 0, im[16].visibility > .4 ? 1 : 0] };
+    }
+  };
+}
+
+const $ = id => document.getElementById(id);
+const gym = makeGym($('gl'));
+
+// ---- saved settings ----
+const S = { code: '', join: '', reach: 1, depth: 1.25, smooth: 4, model: 'lite', lens: .14 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('punch-test-web') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('punch-test-web', JSON.stringify(S)); } catch {} };
+const show = { reach: v => Math.round(v * 100) + '%', depth: v => Math.round(v * 100) + '%', smooth: v => v, lens: v => Math.round(v * 100) };
+for (const k in show) { const e = $(k), o = $('o' + k[0].toUpperCase() + k.slice(1)), put = () => o.textContent = show[k](S[k]); e.value = S[k]; put(); e.oninput = () => { S[k] = +e.value; put(); save(); }; }
+$('model').value = S.model;
+
+// ---- sound ----
+let ac;
+const wake = () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} };
+function tone(freq, to, len, vol, pan = 0, type = 'sine') { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); p.pan.value = pan; o.connect(g).connect(p).connect(ac.destination); o.start(); o.stop(t + len); }
+gym.onHit = (f, side) => { tone(150 + 60 * f, 45, .18, .3 + .6 * f, side * .3); tone(700, 120, .04, .1 + .2 * f, side * .3, 'square'); };
+
+// ---- pose shared by both roles ----
+const target = {}; for (const k in REST) target[k] = REST[k].clone();
+const head = new THREE.Vector3();
+let pose = null; // {p, v, at, vel}
+function setPose(p, v, t) { // t: sender's clock in ms
+  const q = pose, dt = q ? (t - q.t) / 1000 : 0;
+  pose = { p, v, t, at: performance.now(), vel: dt > .004 && dt < .25 ? p.map((x, i) => (x - q.p[i]) / dt) : p.map(() => 0) };
+}
+function aim(now) {
+  const age = pose ? (now - pose.at) / 1000 : 9;
+  if (age > .7) { for (const k in REST) target[k].lerp(REST[k], .1); return false; }
+  const a = Math.min(age, .05), g = i => pose.p[i] + pose.vel[i] * a;
+  ['lh', 'rh', 'le', 're'].forEach((k, i) => { if (pose.v[i % 2]) target[k].set(g(i * 3), g(i * 3 + 1), g(i * 3 + 2)).add(CHEST); else target[k].lerp(REST[k], .1); });
+  head.lerp(new THREE.Vector3(g(12), g(13), g(14)), .35); return true;
+}
+
+// ---- link: the two devices talk directly over WebRTC; a pairing code lets them find each other ----
+const PEER_OPTS = {}; // empty = the free public PeerJS matching server; put {host, port, path, secure} here to use your own
+const ID = 'vr-punch-test-9k2f-';
+let role = '', peer = null, calN = 0, count = 0; // peer.presence = the other side's latest message
+let node = null, conn = null, mine = {}, linkRun = 0;
+const send = o => { for (const k in o) if (o[k] === null) delete mine[k]; else mine[k] = o[k]; if (conn?.open && conn.dataChannel.bufferedAmount < 4000) conn.send(mine); };
+const netText = t => { $(role === 'trk' ? 'link' : 'phoneNote').textContent = t; };
+const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+function closeLink() { linkRun++; try { node?.destroy(); } catch {} node = conn = peer = null; mine = {}; }
+function hook(c) {
+  c.on('data', m => { if (c !== conn || !m || typeof m !== 'object') return; peer = { presence: m }; onPeers(); });
+  c.on('open', () => { if (conn && conn !== c) try { conn.close(); } catch {} conn = c; send({}); if (role === 'trk') netText('手機已連上'); });
+}
+function openLink(tries = 0) {
+  const id = ++linkRun, live = () => id === linkRun;
+  try { node?.destroy(); } catch {} node = conn = peer = null;
+  const again = (ms, n) => { if (live()) { linkRun++; const k = linkRun; setTimeout(() => { if (k === linkRun) openLink(n); }, ms); } };
+  if (!window.Peer) { netText('連線元件載入失敗，請檢查網路後重新整理。'); return; }
+  if (role === 'trk') {
+    S.code ||= newCode(); save(); $('code').textContent = S.code.slice(0, 3) + ' ' + S.code.slice(3); netText('正在準備配對碼…');
+    node = new Peer(ID + S.code, PEER_OPTS);
+    node.on('open', () => live() && !conn && netText('等待手機加入'));
+    node.on('connection', c => { if (!live()) return; hook(c); c.on('close', () => { if (live() && conn === c) { conn = peer = null; netText('手機已離線，等待重新加入'); } }); });
+    node.on('error', e => {
+      if (!live()) return;
+      if (e.type === 'unavailable-id') { if (tries < 3) again(2500, tries + 1); else { S.code = newCode(); again(100, 0); } } // a reload keeps the old code busy for a moment
+      else if (!conn) { netText('配對伺服器連不上，重試中…'); again(4000, tries); }
+    });
+    node.on('disconnected', () => { if (live() && !node.destroyed) setTimeout(() => { if (live() && node && !node.destroyed && node.disconnected) node.reconnect(); }, 2000); });
+  } else {
+    node = new Peer(PEER_OPTS); let timer = setTimeout(() => !conn && again(0, 0), 12000);
+    node.on('open', () => { if (!live()) return; const c = node.connect(ID + S.join, { reliable: false, serialization: 'json' }); hook(c); c.on('open', () => clearTimeout(timer)); c.on('close', () => { clearTimeout(timer); again(1000, 0); }); });
+    node.on('error', () => { if (live() && !conn) { clearTimeout(timer); again(2500, 0); } });
+  }
+}
+let seenSeq = -1, seenAt = 0, seenT = 0, echoAt = 0, rtt = null, lastEcho = null;
+function onPeers() {
+  const m = peer?.presence; if (!m) return;
+  if (role === 'vr') {
+    if (Array.isArray(m.d) && m.d.length === 15 && m.d.every(Number.isFinite) && m.s !== seenSeq) {
+      seenSeq = m.s; seenAt = performance.now(); seenT = +m.t || 0; setPose(m.d.map(x => x / 1000), [m.l, m.r], seenT);
+      if (seenAt - echoAt > 250) { echoAt = seenAt; send({ e: seenT }); }
+    }
+    meta(m);
+  } else if (role === 'trk' && Number.isFinite(m.e) && m.e !== lastEcho) {
+    lastEcho = m.e; const r = performance.now() - m.e; if (r > 0 && r < 5000) { rtt = rtt === null ? r : rtt * .8 + r * .2; $('nNet').textContent = Math.round(rtt / 2) + ' ms'; }
+  }
+}
+function meta(m) { const c = +m.cd || 0; if (c !== count) { count = c; if (c) tone(660, 660, .1, .25); } if (Number.isFinite(m.c) && m.c !== calN) { calN = m.c; if (calN) { recentre(); tone(990, 990, .3, .3); } } }
+
+// ---- look: phone gyroscope, or drag ----
+let gyro = null, yaw0 = 0, dragYaw = 0, dragPitch = -.12;
+const q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), eu = new THREE.Euler(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), raw = new THREE.Quaternion(), qt = new THREE.Quaternion();
+const D = Math.PI / 180;
+addEventListener('deviceorientation', e => { if (e.alpha === null) return; const first = !gyro; gyro = e; if (first) recentre(); });
+function readGyro() { const o = screen.orientation?.angle ?? window.orientation ?? 0; eu.set(gyro.beta * D, gyro.alpha * D, -gyro.gamma * D, 'YXZ'); raw.setFromEuler(eu).multiply(q1).multiply(qt.setFromAxisAngle(Z, -o * D)); return raw; }
+function recentre() { if (gyro) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(readGyro()); yaw0 = Math.atan2(-f.x, -f.z); } dragYaw = 0; dragPitch = -.12; }
+function look() { if (role === 'vr' && gyro) gym.cam.quaternion.copy(qt.setFromAxisAngle(Y, -yaw0)).multiply(readGyro()); else gym.cam.quaternion.setFromEuler(eu.set(dragPitch, dragYaw, 0, 'YXZ')); }
+let drag = null;
+$('gl').addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; $('gl').setPointerCapture(e.pointerId); });
+$('gl').addEventListener('pointermove', e => { if (!drag) return; dragYaw += (e.clientX - drag[0]) * .005; dragPitch = Math.max(-1.3, Math.min(1.3, dragPitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; });
+$('gl').addEventListener('pointerup', () => drag = null);
+$('gl').addEventListener('dblclick', recentre);
+
+// ---- screens ----
+const screens = ['home', 'track', 'phone', 'vr'], host = { home: 'homeView', track: 'trackView', vr: 'vr' };
+let at = 'home', stereo = false;
+function go(s) { at = s; for (const k of screens) $(k).hidden = k !== s; if (host[s]) $(host[s]).prepend($('gl')); pose = null; gym.stat.hits = 0; gym.stat.best = 0; scrollTo(0, 0); }
+$('goPhone').onclick = () => go('phone');
+$('join').value = S.join;
+$('recode').onclick = () => { S.code = newCode(); save(); openLink(); };
+$('back').onclick = () => go('home');
+
+// ---- computer ----
+let model = null, solver = null, stream = null, run = 0, seq = 0, ticks = [], inf = 0;
+const note = t => $('note').textContent = t;
+async function getModel() { model?.close?.(); model = null; $('calib').disabled = true; model = await loadModel(S.model, note); note('站到鏡頭前，看到骨架後按「校正」。'); $('calib').disabled = false; }
+$('model').onchange = async e => { S.model = e.target.value; save(); e.target.disabled = true; try { await getModel(); } catch { note('模型載入失敗，請重新整理再試。'); } e.target.disabled = false; };
+$('goTrack').onclick = async () => {
+  wake(); stayAwake(); role = 'trk'; go('track'); const id = ++run; note('請允許使用鏡頭…');
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }); }
+  catch (e) { note(e?.name === 'NotFoundError' ? '找不到視訊鏡頭，請確認已接上。' : e?.name === 'NotReadableError' ? '鏡頭正被其他程式使用，請先關閉那個程式。' : '沒有取得鏡頭權限。電腦請用 Chrome 或 Edge，iPad 請用 Safari 開啟，並允許鏡頭。'); return; }
+  if (id !== run) { stream.getTracks().forEach(t => t.stop()); return; }
+  $('video').srcObject = stream; await $('video').play().catch(() => {});
+  send({ c: calN, cd: 0 }); openLink();
+  try { solver = makeSolver(); await getModel(); } catch (e) { console.error(e); note('模型載入失敗，請重新整理再試。'); return; }
+  loop(id);
+};
+$('stop').onclick = () => { run++; $('awake').pause(); clearInterval(calTimer); $('cd').hidden = true; stream?.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; closeLink(); role = ''; count = 0; go('home'); };
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [15, 19], [16, 20]];
+function loop(id) {
+  const v = $('video'); let lastT = -1;
+  const tick = () => {
+    if (id !== run) return;
+    if (model && v.videoWidth && v.currentTime !== lastT) {
+      lastT = v.currentTime; const t0 = performance.now(); let r = null; try { r = model.detectForVideo(v, t0); } catch (e) { console.error(e); }
+      const t1 = performance.now(); inf = inf * .9 + (t1 - t0) * .1;
+      if (r) { const s = solver.solve(r, t0, v.videoWidth / v.videoHeight, S); draw(r.landmarks[0], v); if (s) { setPose(s.p, s.v, t0); send({ s: ++seq, t: Math.round(t0), d: s.p.map(x => Math.round(x * 1000)), l: s.v[0], r: s.v[1] }); } }
+      ticks.push(t1); while (ticks[0] < t1 - 1000) ticks.shift();
+      $('nFps').textContent = ticks.length; $('nInf').textContent = Math.round(inf) + ' ms';
+    }
+    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+  };
+  tick();
+}
+function draw(l, v) {
+  const c = $('skel'), g = c.getContext('2d'); if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; } g.clearRect(0, 0, c.width, c.height); if (!l) return;
+  const P = i => [l[i].x * c.width, l[i].y * c.height]; g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#ffd27a';
+  for (const [a, b] of BONES) { g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke(); }
+  for (const [i, col] of [[15, '#e8452c'], [16, '#2f7fd6'], [0, '#fff3df']]) if (l[i].visibility > .4) { g.fillStyle = col; g.beginPath(); g.arc(...P(i), 14, 0, 7); g.fill(); }
+}
+let calTimer = 0;
+$('calib').onclick = () => {
+  wake(); clearInterval(calTimer); let n = 5; const put = () => { count = n; $('cd').hidden = !n; $('cd').textContent = n; send({ cd: n }); if (n) tone(660, 660, .1, .15); };
+  put(); note('面向鏡頭，雙手向前伸，保持不動。');
+  calTimer = setInterval(() => { n--; if (n === 1) solver.startCal(); if (n <= 0) { clearInterval(calTimer); const ok = solver.endCal(); n = 0; put(); if (ok) { send({ c: ++calN }); recentre(); tone(990, 990, .3, .2); gym.stat.hits = 0; gym.stat.best = 0; } note(ok ? '校正完成，開始揮拳吧。' : '校正時沒看到你，請退後一點再試一次。'); } else put(); }, 1000);
+};
+
+// ---- phone ----
+const pn = t => $('phoneNote').textContent = t;
+function stayAwake() { $('awake').play().catch(() => {}); navigator.wakeLock?.request('screen').catch(() => {}); }
+async function enter(split) {
+  const code = $('join').value.replace(/\D/g, ''); if (code.length !== 6) { pn('請輸入追蹤器上顯示的 6 位數配對碼。'); $('join').focus(); return; }
+  S.join = code; save(); wake(); const need = window.DeviceOrientationEvent?.requestPermission;
+  stayAwake();
+  if (!gyro) {
+    let ok = false; try { ok = !need || await DeviceOrientationEvent.requestPermission() === 'granted'; } catch {}
+    if (ok) for (let i = 0; i < 40 && !gyro; i++) await new Promise(r => setTimeout(r, 100));
+    if (!gyro && split) { pn('讀不到動作感測。請用 Safari 開啟並允許「動作與方向」；剛才若按了不允許，請完全關閉 Safari 再開一次。也可以先用下方的直接預覽。'); return; }
+  }
+  pn(''); role = 'vr'; stereo = split; calN = 0; seenSeq = -1; openLink(); go('vr'); recentre();
+  try { await document.documentElement.requestFullscreen?.(); } catch {}
+  try { await screen.orientation?.lock?.('landscape'); } catch {}
+  onPeers();
+}
+$('enter').onclick = () => enter(true);
+$('flat').onclick = () => enter(false);
+$('exit').onclick = () => { role = ''; count = 0; closeLink(); $('awake').pause(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); go('phone'); };
+
+// ---- frame ----
+let prev = performance.now(); const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function demo(now) { // home screen: shadow boxing on the bag
+  const t = still ? .3 : now / 1000, jab = x => Math.max(0, Math.sin(x)) ** 6;
+  const l = jab(t * 3.2), r = jab(t * 3.2 - 1.3);
+  target.lh.set(-.17 + .1 * l, 1.32 + .1 * l, -.3 - .3 * l); target.rh.set(.17 - .1 * r, 1.32 + .06 * r, -.3 - .3 * r); target.le.set(-.27, 1.12 + .1 * l, -.05 - .15 * l); target.re.set(.27, 1.12 + .1 * r, -.05 - .15 * r); head.set(0, 0, .15);
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000, .05); prev = now; if (at === 'phone') return;
+  let live = true; if (at === 'home') demo(now); else { if (at === 'track' || at === 'vr') live = aim(performance.now()); }
+  if (at === 'vr') { const turn = stereo && innerHeight > innerWidth; $('turn').hidden = !turn; }
+  look(); gym.step(target, head, dt);
+  const s = gym.stat;
+  if (at === 'home') gym.board('揮拳測試', '鏡頭追蹤　手機顯示'); else if (count) gym.board(String(count), '面向鏡頭，雙手向前伸'); else if (at === 'vr' && !peer) gym.board('等待追蹤器', '配對碼 ' + S.join); else if (!live) gym.board('看不到你', '請站到鏡頭前'); else gym.board('命中 ' + s.hits, '最快 ' + s.best.toFixed(1) + ' m/s');
+  if (at === 'track') $('nHit').textContent = s.hits;
+  gym.render(at === 'vr' && stereo, S.lens);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>
