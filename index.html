@@ -57,7 +57,7 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
 <main id="home">
  <div class="view" id="homeView"><canvas id="gl"></canvas></div>
  <div class="foot">
-  <div><h1>VR 拳擊</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p><p class="ver">第 4 版：擂台、觀眾和倒地讀秒</p></div>
+  <div><h1>VR 拳擊</h1><p>電腦或 iPad 看你的手，手機顯示 VR 畫面。兩台都打開這一頁，用 6 位數配對碼連線。鏡頭影像只留在這台裝置，只傳送手和頭的位置。</p><p class="ver">第 5 版：手部更穩</p></div>
   <div class="roles">
    <button class="main" id="goTrack"><b>這台是電腦或 iPad</b><span>用視訊鏡頭追蹤雙手</span></button>
    <button id="goPhone"><b>這台是手機</b><span>放進 VR 眼鏡看畫面</span></button>
@@ -76,7 +76,7 @@ canvas#gl{display:block;width:100%;height:100%;touch-action:none}
  <div class="sets">
   <label>手臂長度 <output id="oReach"></output><input type="range" id="reach" min="0.7" max="1.5" step="0.05"></label>
   <label>往前出拳靈敏度 <output id="oDepth"></output><input type="range" id="depth" min="0.7" max="2.2" step="0.05"></label>
-  <label>平滑程度 <output id="oSmooth"></output><input type="range" id="smooth" min="0" max="10" step="1"></label>
+  <label>防手抖（越高越穩，太高會慢） <output id="oSmooth"></output><input type="range" id="smooth" min="0" max="10" step="1"></label>
   <label>辨識模型<select id="model"><option value="lite">快速（延遲低）</option><option value="full">精準（需要較快的電腦）</option></select></label>
  </div>
  <p>站在鏡頭前約 1.5 到 2 公尺，拍到頭到腰。校正時面向鏡頭，雙手向前伸。使用中請讓這個分頁保持在最前面。</p>
@@ -167,7 +167,7 @@ function makeGym(canvas) {
 
   /** target: {lh,rh,le,re} vectors; head: vector */
   function step(target, head, dt) {
-    const k = 1 - Math.exp(-dt * 45);
+    const k = 1 - Math.exp(-dt * 32);
     // world position of the bag axis at a height
     const bx = y => PIV.x + sway.x * (PIV.y - y), bz = y => PIV.z + sway.z * (PIV.y - y);
     for (const o of hands) {
@@ -209,9 +209,16 @@ function makeGym(canvas) {
 // Webcam -> arm positions in metres, player facing -z (towards the webcam).
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
-class OneEuro { // low lag when fast, steady when still
-  constructor() { this.x = null; this.v = 0; }
-  next(x, dt, min) { if (this.x === null) return this.x = x; const a = c => 1 / (1 + 1 / (2 * Math.PI * c * dt)); this.v += a(1.5) * ((x - this.x) / dt - this.v); this.x += a(min + 2.2 * Math.abs(this.v)) * (x - this.x); return this.x; }
+class Steady { // a point in metres: small wobbles are averaged away, real movement passes almost untouched
+  constructor() { this.x = null; this.skip = 0; }
+  next(p, dt, calm) { // calm 0..10
+    if (!this.x) return this.x = p.slice();
+    const x = this.x, d = p.map((v, i) => v - x[i]), e = Math.hypot(d[0], d[1], d[2] * .5); // depth is the noisiest axis, so it counts half
+    if (e > .45 + 9 * dt && !this.skip) { this.skip = 1; return x.slice(); } this.skip = 0; // one impossible jump is a misread
+    const r1 = .012 + calm * .004, r2 = r1 + .085, k = Math.min(1, Math.max(0, (e - r1) / (r2 - r1))), go = k * k * (3 - 2 * k);
+    const rest = 1 - Math.exp(-2 * Math.PI * (2.6 - calm * .2) * dt), a = rest + (.92 - rest) * go;
+    x[0] += d[0] * a; x[1] += d[1] * a; x[2] += d[2] * (rest * .6 + (.92 - rest * .6) * go); return x.slice();
+  }
 }
 
 async function bytes(url, onProgress) {
@@ -231,8 +238,7 @@ async function loadModel(kind, onProgress) {
 }
 
 function makeSolver() {
-  let f = {}, last = 0, cal = null, sum = null;
-  const num = (k, x, dt, min) => (f[k] ??= new OneEuro()).next(x, dt, min);
+  let f = {}, last = 0, cal = null, sum = null; const seen = [0, 0], since = [0, 0];
   return {
     startCal() { sum = { n: 0, yaw: 0, nx: 0, ny: 0, mx: 0, my: 0, w: 0 }; },
     endCal() { if (!sum?.n) { sum = null; return false; } const c = {}; for (const k in sum) c[k] = sum[k] / sum.n; if (Math.abs(c.yaw) < .14) c.yaw = 0; cal = c; sum = null; f = {}; return true; },
@@ -250,8 +256,10 @@ function makeSolver() {
       const body = [clamp((c.mx - mx) * aspect * m, 1), clamp((c.my - my) * m, 1), 0], head = [clamp((c.nx - im[0].x) * aspect * m, 1), clamp((c.ny - im[0].y) * m, 1), 0];
       const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
       const rel = a => { const x = a[0] - mid[0], y = a[1] - mid[1], z = a[2] - mid[2]; return [(x * cs + z * sn) * o.reach + body[0], y * o.reach + body[1], (z * cs - x * sn) * o.reach * o.depth]; };
-      const pts = [rel(mix(w(15), w(19), .6)), rel(mix(w(16), w(20), .6)), rel(w(13)), rel(w(14)), head], min = 4.5 - o.smooth * .4;
-      return { p: pts.flat().map((x, i) => num(i, x, dt, min)), v: [im[15].visibility > .4 ? 1 : 0, im[16].visibility > .4 ? 1 : 0] };
+      const pts = [rel(mix(w(15), w(19), .6)), rel(mix(w(16), w(20), .6)), rel(w(13)), rel(w(14)), head];
+      // a hand has to be clearly gone for a moment before it counts as lost, so it does not flicker
+      const v = [15, 16].map((n, i) => { const q = im[n].visibility; if (q > (seen[i] ? .25 : .5)) { if (!seen[i]) delete f[i]; seen[i] = 1; since[i] = now; } else if (now - since[i] > 300) seen[i] = 0; return seen[i]; });
+      return { p: pts.flatMap((q, i) => (i < 2 && im[15 + i].visibility <= .25 && f[i]) ? f[i].x.slice() : (f[i] ??= new Steady()).next(q, dt, Math.min(10, o.smooth + (i === 4 ? 2 : 0)))), v };
     }
   };
 }
@@ -260,7 +268,7 @@ const $ = id => document.getElementById(id);
 const gym = makeGym($('gl'));
 
 // ---- saved settings ----
-const S = { code: '', join: '', reach: 1, depth: 1.25, smooth: 4, model: 'lite', lens: .14, lv: 'easy', fall: !matchMedia('(prefers-reduced-motion:reduce)').matches };
+const S = { code: '', join: '', reach: 1, depth: 1.25, smooth: 5, model: 'lite', lens: .14, lv: 'easy', fall: !matchMedia('(prefers-reduced-motion:reduce)').matches };
 try { Object.assign(S, JSON.parse(localStorage.getItem('punch-test-web') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('punch-test-web', JSON.stringify(S)); } catch {} };
 const show = { reach: v => Math.round(v * 100) + '%', depth: v => Math.round(v * 100) + '%', smooth: v => v, lens: v => Math.round(v * 100) };
@@ -299,6 +307,7 @@ let pose = null; // {p, v, at, vel}
 function setPose(p, v, t) { // t: sender's clock in ms
   const q = pose, dt = q ? (t - q.t) / 1000 : 0;
   pose = { p, v, t, at: performance.now(), vel: dt > .004 && dt < .25 ? p.map((x, i) => (x - q.p[i]) / dt) : p.map(() => 0) };
+  for (let i = 0; i < 15; i += 3) { const w = pose.vel, sp = Math.hypot(w[i], w[i + 1], w[i + 2]), k = Math.min(1, Math.max(0, (sp - .9) / 1.2)); for (let j = i; j < i + 3; j++) w[j] *= k; } // look ahead only for real swings
 }
 function aim(now) {
   const age = pose ? (now - pose.at) / 1000 : 9;
